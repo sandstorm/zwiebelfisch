@@ -1,13 +1,14 @@
 /* The images extension's styles: image boxes (frame, resize handles), also as a figure's body,
    and the read-only editor of image files.
    See images in images.ts, which registers it; colors from the widget's --zwf-* tokens. */
-/* Image files show at their own size: keep a big photo from filling the whole view (aspect kept) */
-.zwf-images__picture { max-height: min(24em, 40vh); object-fit: contain; }
+/* Images without a width show at their own size: a big photo kept from filling the whole view. The picture's box is
+   always exactly the drawn image (no letterboxing), so the markers' percentages land where Typst puts them */
+.zwf-images__picture { max-width: 100%; max-height: min(24em, 40vh); }
 /* Images: a frame showing the width, resize handles while selected */
 .zwf-images__frame { position: relative; width: fit-content; max-width: 100%; }
-.zwf-images__frame--sized > .zwf-images__picture { width: 100%; }
+.zwf-images__frame--sized > .zwf-images__picture,
+.zwf-images__frame--no-size > .zwf-images__picture { width: 100%; max-height: none; }
 .zwf-images__frame--no-size { width: 100%; }
-.zwf-images__frame--no-size > .zwf-images__picture { width: 100%; }
 .zwf-images__frame:has(> .zwf-images__picture[hidden]) { display: none; }
 .zwf-images__resize-handle {
   position: absolute;
