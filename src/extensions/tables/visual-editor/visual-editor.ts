@@ -2,6 +2,7 @@
 import { Extension, findParentNode, type Editor } from '@tiptap/core';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { svg, type Anchor, type ChainButton, type FloatingBar, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
+import type { CellWrap } from '../model/table-layout';
 import { tableToTypst } from './table-printing';
 import { parseTable } from './table-parser';
 
@@ -27,13 +28,15 @@ const Tables = Extension.create({
 
 /**
  * `#table(columns: <int or array>, ..named, cells)` as an editable table: `columns` before the cells, positional
- * arguments that fill whole rows, the first row optionally a `table.header(..)`. Cells hold blocks; a cell written as
- * an expression (`ms(18)`) holds a raw box. Other `table.*` elements, other expressions and comments keep the table raw.
+ * arguments that fill the grid, the first row optionally a `table.header(..)`, cells optionally in `table.cell(..)`
+ * with spans. Cells hold blocks; a cell written in calls (`z(1)[..]`) holds their content, under a label of the
+ * calls; a cell written as an expression (`ms(18)`) holds a raw box. Other `table.*` elements, other expressions and
+ * placed cells (`x`, `y`) keep the table raw.
  */
 export const TABLE: TypstNodeSpec = {
   name: 'table',
   tiptap: Tables,
-  typst: { parseTypst: { calls: { table: { block: parseTable } } }, toTypst: tableToTypst, anchors: ['layout', 'track'], labelled: true },
+  typst: { parseTypst: { calls: { table: { block: parseTable } } }, toTypst: tableToTypst, anchors: ['layout', 'track', 'cellArgs', 'lead'], labelled: true },
 };
 
 const ICONS = {
@@ -42,6 +45,8 @@ const ICONS = {
   addColumn: svg('<rect x="3" y="3" width="9" height="18" rx="2"/><path d="M15 12h5M17.5 9.5v5"/>'),
   deleteRow: svg('<rect x="3" y="4" width="18" height="9" rx="2"/><path d="M9.5 18.5h5"/>'),
   deleteColumn: svg('<rect x="3" y="3" width="9" height="18" rx="2"/><path d="M15 12h5"/>'),
+  merge: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2"/>'),
+  split: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M9 10l-2 2 2 2M15 10l2 2-2 2"/>'),
   headerRow: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M4 7h16" stroke-width="4"/>'),
 };
 
@@ -58,19 +63,32 @@ export const INSERT_TABLE: ChainButton = {
 /** The bar floating above the table that holds the cursor. */
 export const TABLE_BAR: FloatingBar = { id: 'visualEditor/table', order: 20, label: 'Table', anchor: ({ tiptap }) => tableAnchor(tiptap) };
 
-/** The table bar's buttons: rows, columns, header row. */
+/** The table bar's buttons: rows, columns, merging and splitting cells, header row. */
 export const TABLE_EDITS: ChainButton[] = [
   { command: 'tables.addRowAfter', title: 'Add row', icon: ICONS.addRow, order: 10, chain: (c) => c.addRowAfter() },
   { command: 'tables.addColumnAfter', title: 'Add column', icon: ICONS.addColumn, order: 20, chain: (c) => c.addColumnAfter() },
   { command: 'tables.deleteRow', title: 'Delete row', icon: ICONS.deleteRow, order: 30, chain: (c) => c.deleteRow() },
   { command: 'tables.deleteColumn', title: 'Delete column', icon: ICONS.deleteColumn, order: 40, chain: (c) => c.deleteColumn() },
+  // `table.cell(colspan: n, rowspan: m, ..)`
+  { command: 'tables.mergeCells', title: 'Merge cells', icon: ICONS.merge, order: 44, chain: (c) => c.mergeCells() },
+  { command: 'tables.splitCell', title: 'Split cell', icon: ICONS.split, order: 46, chain: (c) => c.splitCell() },
   // makes the first row a `table.header(..)`, or a normal row again
   { command: 'tables.toggleHeaderRow', title: 'Header row', icon: ICONS.headerRow, order: 50, chain: (c) => c.toggleHeaderRow(), toggled: ({ tiptap }) => inHeaderTable(tiptap) },
 ];
 
-/** A cell's attributes: Tiptap's, and `track`: its column's entry of `columns: (..)` (`2fr`), as written. */
+/**
+ * A cell's attributes: Tiptap's (`colspan`, `rowspan`), and as written: `track`, its column's entry of
+ * `columns: (..)` (`2fr`); `wrap`, the calls around its content (`z(1)[..]`), shown as a label; `cellArgs`, the other
+ * arguments of its `table.cell(..)`; `lead`, the comments before it.
+ */
 function cellAttributes(this: { parent?: () => Record<string, unknown> }) {
-  return { ...this.parent?.(), track: { default: null, rendered: false } };
+  return {
+    ...this.parent?.(),
+    track: { default: null, rendered: false },
+    wrap: { default: null, renderHTML: ({ wrap }: { wrap: CellWrap | null }) => (wrap ? { 'data-wrap': `${wrap.open}[…]${wrap.close}` } : {}) },
+    cellArgs: { default: [], rendered: false },
+    lead: { default: null, rendered: false },
+  };
 }
 
 /** Above the table holding the cursor, or null. */

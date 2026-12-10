@@ -770,7 +770,7 @@ Each kind has an explicit tie-breaker, so the result never depends on the list's
   [`markup`], [strong, emphasis, underline, strike, highlight, links, inline code, code blocks, quotes], [nodes, marks, commands, menus, floating bar],
   [`math`], [math boxes; "Inline math", "Display math"], [Tiptap extension, toolbar],
   [`headings`], [headings; Heading 1–3 in the text style menu], [node, commands, menu, search],
-  [`tables`], [`#table(..)`, "Insert table", the table bar], [node, toolbar, floating bar],
+  [`tables`], [`#table(..)` with spans (`table.cell`), cells in calls and comments; "Insert table", the table bar], [node, toolbar, floating bar],
   [`images`], [image boxes, "Insert image", pasted and dropped images, the image viewer], [node, toolbar, editor, drop edit],
   [`figures`], [`#figure(..)` around any `figureBody` node], [nodes, search],
   [`renderedBoxes`], [raw boxes drawn as snippets from the preview], [raw box renderer],

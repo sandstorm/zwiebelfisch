@@ -5,11 +5,11 @@ import { INSERT_TABLE, TABLE, TABLE_BAR, TABLE_EDITS } from './visual-editor/vis
 
 /**
  * Tables in the Visual editor: `#table(columns: n, ..)` as an editable table, "Insert table" and a bar over the table
- * holding the cursor (rows, columns, header row).
+ * holding the cursor (rows, columns, merging and splitting cells, header row).
  *
  * Editing a cell changes only that cell's source; a table whose shape changed is printed again in the style it was
- * written in. A table that cannot be edited as a grid (merged cells, lines, a footer, a computed `columns`) stays a
- * raw box.
+ * written in, with its `table.cell(..)` spans, the calls around its cells' content (`z(1)[..]`) and its comments. A
+ * table that cannot be edited as a grid (lines, a footer, placed cells, a computed `columns` or span) stays a raw box.
  */
 export function tables(): Extension {
   return {

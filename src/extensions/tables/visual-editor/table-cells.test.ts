@@ -31,12 +31,10 @@ const FIXTURES: Record<string, string> = {
 };
 
 const RAW = [
-  '#table(columns: 2, table.cell(colspan: 2)[a], [b], [c])',
   '#table(columns: 1, [a], table.hline(), [b])',
   '#table(columns: 1, [a], table.footer([b]))',
   '#table(columns: 1, [a], -1)',
   '#table(columns: 1, [a], a + b)',
-  '#table(columns: 1, [a], // note\n [b])',
   '#table(columns: 1, [a], ..xs)',
   '#table([a], columns: 1)',
   '#figure(table(columns: 1, table.hline(), [a]), caption: [c])',
@@ -89,7 +87,7 @@ describe('real-world tables', () => {
     expect(header.child(0).child(0).child(0).attrs.src).toBe('strong("Name")');
   });
 
-  it('keeps tables it cannot model raw: spans, lines, footers, other expressions, comments', () => {
+  it('keeps tables it cannot model raw: lines, footers, other expressions, spreads', () => {
     for (const src of RAW) expect(parseTypst(src).child(0).type.name, src).toBe('rawBlock');
   });
 

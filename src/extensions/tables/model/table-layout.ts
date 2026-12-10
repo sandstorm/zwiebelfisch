@@ -7,10 +7,29 @@ export interface TableLayout {
   gaps: string[];
   /** Per cell: written bare, as an expression (`ms(18)`), so its gaps hold no brackets. */
   bare: boolean[];
+  /** Per cell: its `[colspan, rowspan]`, 1 unless written in `table.cell(..)`. */
+  spans: [number, number][];
   /** The first row is a `table.header(..)`. */
   header: boolean;
   /** How the rows are written, for re-printing the table once its shape changed. */
   style: TableStyle;
+}
+
+/**
+ * The calls a cell's content is written in, `z(1)[` .. `]` or `text(fill: gray)[` .. `])` (inside a `table.cell`):
+ * the source before the content's `[` and after its `]`.
+ */
+export interface CellWrap {
+  open: string;
+  close: string;
+}
+
+/**
+ * The source between a cell and the argument before it, when it holds comments or a blank line (`,\n\n  // old\n  `).
+ * The cells split from it share this object, and it prints once.
+ */
+export interface CellLead {
+  source: string;
 }
 
 /** How a table's arguments are written: what a re-printed table keeps. */

@@ -74,11 +74,12 @@ A Typst `#table` can be edited in the Visual editor:
 The Visual editor shows a grid with a header row and the caption below; the preview shows the table as Typst sets it.
 
 - Insert → Insert table: a 2 × 2 `#table`.
-- If you select fields, you get controls to manipulate the table, i.e. add row, add column, delete row, delete column, mark as header row.
-
-
-
-- A table the Visual editor cannot edit stays a raw box.
+- If you select fields, you get controls to manipulate the table, i.e. add row, add column, delete row, delete column, merge cells, split a cell, mark as header row.
+- Merged cells are `table.cell(colspan: 2, ..)` and `table.cell(rowspan: 2, ..)`; other arguments of `table.cell` (`fill`, `breakable`, `..style`) stay as written.
+- A cell written in a function call around its text, such as `rating(1)[fast]`, shows the call as a small label above the text; the text is editable, the call stays.
+- Comments between the cells stay where they are.
+- A table the Visual editor cannot edit stays a raw box: lines (`table.hline`), a footer, a `table.header` after the first row, cells placed with `x` / `y`, spans hidden in your own functions, computed `columns` or spans.
+- A table inside a code block (`#{ set text(..); table(..) }`) stays a raw box: write `#set` / `#show` rules on lines of their own, then a blank line, then `#table(..)`.
 - To use *tables with computation*, use the *spreadsheet* feature: @features-spreadsheets.
 
 == Headings and table of contents

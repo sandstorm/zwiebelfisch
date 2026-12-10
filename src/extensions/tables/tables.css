@@ -8,3 +8,8 @@
 .zwf-tables__table .selectedCell { background: var(--zwf-selected); }
 /* A table as a figure's body (the figures extension's <figure>): centred above its caption, as Typst sets it */
 figure .zwf-tables__table { margin: 0 auto 0.2em; }
+/* A cell written in calls (`z(1)[..]`): the calls above its content, which they keep */
+.zwf-tables__table [data-wrap]::before {
+  content: attr(data-wrap); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, monospace; font-size: 0.75em; color: var(--zwf-muted); user-select: none; pointer-events: none;
+}
