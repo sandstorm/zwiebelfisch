@@ -1,12 +1,14 @@
 import type { Event } from '../../core/event-emitter/event-emitter';
-import { type PathReference, ProjectPath } from '../../core/paths/paths';
+import { PathReference, ProjectPath } from '../../core/paths/paths';
 import type { FileChange, FileContent, Project } from '../../core/project/project';
 import type { TypstDocument } from '../../core/typst-document/typst-document';
+import { calculateImportChange } from '../../core/typst-syntax/typst-syntax';
 import { uploadChanges, uploadTarget } from '../../core/uploads/uploads';
 import type { DocumentDropEditProvider } from '../../hosts/languages/languages';
 import type { Extension } from '../../hosts/extension-host/extension-host';
 import css from './images.css?inline';
 import { IMAGE_FILES, imageBlob, isImage, uploadFolder } from './model/image-files';
+import { ANNOTATED, calculateMarkerFunctionsChange, definesAnnotated } from './model/markers';
 import { imageSource } from './visual-editor/image-syntax';
 import { registerImages, type ImageAssets, type ImageUrls } from './visual-editor/visual-editor';
 import { imageEditor } from './window/image-editor';
@@ -19,6 +21,8 @@ import { imageEditor } from './window/image-editor';
  * - image files pasted or dropped into the text become `#image("path")` there; files from the computer are uploaded
  *   first
  * - image files open read-only in the editing area (`images.editor`)
+ * - numbered markers on an image (`annotated(image(..), (x%, y%), ..)`), added from the image bar and dragged on the
+ *   picture; the first one defines `annotated` in `/styles.typ` unless a project file does
  *
  * An edit on an image box rewrites only the argument it touches.
  */
@@ -37,6 +41,7 @@ export function images(): Extension {
           assets: (document) => projectImages.forDocument(document).assets,
           imageUrls: (document) => projectImages.forDocument(document).urls,
           prompts: window,
+          importMarkers: (document) => importMarkers(project, (change) => workspace.applyEdit(change), document),
         }),
       );
     },
@@ -53,6 +58,39 @@ function imageDrops(project: Project): DocumentDropEditProvider {
     provideUploadFolder: (_document, file) => (isImage(file) ? uploadFolder(project.paths().filter((p) => isImage(p))) : undefined),
   };
 }
+
+/**
+ * Makes `annotated` callable in `document`: it imports `annotated` (at once, unless it does already) from the project
+ * file defining it, else from `/styles.typ`, which then gets the marker functions (created when missing). Resolves to
+ * why the functions could not be added, or null. Safe to call after every marker change.
+ */
+export async function importMarkers(project: Project, applyEdit: (change: FileChange) => Promise<string | null>, document: TypstDocument): Promise<string | null> {
+  const path = project.pathOf(document);
+  if (!path) return null;
+  const defined = project.paths().find((p) => {
+    const text = ProjectPath.isTypst(p) ? project.content(p) : undefined;
+    return typeof text === 'string' && definesAnnotated(text);
+  });
+  const home = defined ?? MARKERS_FILE;
+  if (home !== path) {
+    const text = document.text;
+    const change = calculateImportChange(text, {
+      name: ANNOTATED,
+      matches: (written) => ProjectPath.resolve(path, PathReference.of(written)) === home,
+      // a blank line after it: an import right above a block would make the two one (raw) block
+      create: () => `#import "${ProjectPath.referenceTo(path, home)}": ${ANNOTATED}\n${/^\s*\n/.test(text) ? '' : '\n'}`,
+    });
+    if (change) document.change([change], 'marker-import');
+  }
+  if (defined) return null;
+  const file = project.document(home);
+  const change = calculateMarkerFunctionsChange(file?.text ?? '');
+  if (file) return (file.change([change], 'marker-functions'), null);
+  return applyEdit({ kind: 'create', path: home, content: change.insert });
+}
+
+/** Where the marker functions go while no project file defines `annotated`: with the custom styles (`marker` is one). */
+const MARKERS_FILE = ProjectPath.of('/styles.typ');
 
 export interface ProjectImagesOptions {
   project: Project;

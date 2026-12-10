@@ -97,6 +97,8 @@ often a raw box.
 
 - **Put the image in a figure** with a `caption` and a label. The caption is editable text, and the editor's image
   bar sets the width (25 / 50 / 75 / 100 %).
+- **Numbered markers on a screenshot**: `annotated(image("…"), (12%, 20%), ..)`, added with "Add marker" in the
+  image bar and dragged on the picture; explain them in the text with `#marker[1]`.
 - For diagrams, use **draw.io** (`.drawio.png`, included as a normal image) or **Mermaid** (`.mmd` files read via
   `mermaid(read("…"))`). Avoid hand-drawn `cetz`/`place` code in the running text.
 

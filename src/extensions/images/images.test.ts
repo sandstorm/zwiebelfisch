@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Disposable } from '../../core/disposable/disposable';
 import { Project, type FileChange } from '../../core/project/project';
-import { ProjectImages } from './images';
+import { importMarkers, ProjectImages } from './images';
 import { PathReference, ProjectPath } from '../../core/paths/paths';
 
 const path = ProjectPath.of;
@@ -70,5 +70,31 @@ describe('ProjectImages', () => {
     expect(await chapter.assets.upload(new File([new Uint8Array([8])], 'image.png'))).toEqual({ path: path('/image-3.png') });
     expect(project.content(path('/image-3.png'))).toEqual(new Uint8Array([8]));
     expect(await chapter.assets.upload(new File([new Uint8Array([7])], 'image.png'))).toEqual({ path: path('/image-2.png') });
+  });
+});
+
+describe('importMarkers', () => {
+  it('defines the marker functions in /styles.typ and imports `annotated` into the document', async () => {
+    const { project, applyEdit } = setup({ '/chapters/one.typ': '= One\n\n#annotated(image("../img/logo.png"), (1%, 2%))\n' });
+    const chapter = project.document(path('/chapters/one.typ'))!;
+    expect(await importMarkers(project, applyEdit, chapter)).toBeNull();
+    expect(project.content(path('/styles.typ'))).toContain('#let annotated(');
+    expect(chapter.text).toBe('#import "/styles.typ": annotated\n\n= One\n\n#annotated(image("../img/logo.png"), (1%, 2%))\n');
+  });
+
+  it('imports at once, also while creating /styles.typ is still pending', () => {
+    const { project } = setup();
+    const main = project.document(path('/main.typ'))!;
+    void importMarkers(project, () => new Promise(() => {}), main);
+    expect(main.text).toBe('#import "styles.typ": annotated\n\n= Hi\n');
+  });
+
+  it('imports from the file defining `annotated`, once', async () => {
+    const { project, applyEdit } = setup({ '/lib.typ': '#let annotated(img, ..p) = img\n' });
+    const main = project.document(path('/main.typ'))!;
+    await importMarkers(project, applyEdit, main);
+    await importMarkers(project, applyEdit, main);
+    expect(main.text).toBe('#import "lib.typ": annotated\n\n= Hi\n');
+    expect(project.has(path('/styles.typ'))).toBe(false);
   });
 });

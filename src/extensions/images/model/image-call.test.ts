@@ -32,6 +32,13 @@ describe('image call arguments', () => {
     expect(withImageArg('#rect()', 'width', '50%')).toBe('#rect()');
   });
 
+  it('reads and edits the image call inside `annotated(..)`, the markers untouched', () => {
+    const call = '#annotated(image("a.png", width: 30%), (1%, 2%))';
+    expect(imageArg(call, 'width')).toBe('30%');
+    expect(withImageWidth(call, 60)).toBe('#annotated(image("a.png", width: 60%), (1%, 2%))');
+    expect(withImageArg('annotated(image("a.png"), (1%, 2%))', 'width', '50%')).toBe('annotated(image("a.png", width: 50%), (1%, 2%))');
+  });
+
   it('writes widths as whole percent', () => {
     expect(withImageWidth('#image("a.png", width: 3cm)', 49.6)).toBe('#image("a.png", width: 50%)');
   });

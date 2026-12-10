@@ -43,7 +43,29 @@
 /* An image as a figure's body (the figures extension's <figure>): centred above the caption */
 figure > .zwf-images__box { margin-bottom: 0.2em; }
 figure .zwf-images__frame { margin: 0 auto; }
-.zwf-images__frame > .zwf-images__picture { cursor: default; }
+.zwf-images__frame > .zwf-images__picture { display: block; cursor: default; }
+/* Numbered markers on the picture (`annotated(image(..), (x%, y%))`), centred on their place; dragged off: removed */
+.zwf-images__markers { position: absolute; inset: 0; pointer-events: none; }
+.zwf-images__marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--zwf-danger);
+  color: white;
+  font: 700 11px system-ui, sans-serif;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+.zwf-images__marker--dragging { cursor: grabbing; }
+.zwf-images__marker--removing { opacity: 0.35; }
 /* Read-only view of image files */
 .zwf-images__file {
   flex: 1;

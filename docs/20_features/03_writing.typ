@@ -53,6 +53,21 @@ The Visual editor shows the picture at its width with the caption below it. You 
 - The caption is text like any other, so it can contain formatting, references, comments, or any other Typst element.
 - A label on the figure lets the text refer to it via the `@` syntax.
 
+*Numbered markers* point at parts of a screenshot:
+
+```typ
+#import "styles.typ": annotated, marker
+
+#figure(
+  annotated(image("images/settings.png", width: 80%), (10%, 20%), (70%, 50%)),
+  caption: [The search field #marker[1] and the results #marker[2].],
+)
+```
+
+- "Add marker" in the image bar puts the next number in the middle of the image; drag it where it belongs, drag it off the image to remove it.
+- The image becomes `annotated(image(..), (x%, y%), ..)`: each marker at x / y percent of the image's width and height, numbered in order.
+- The first marker adds `annotated` and `marker` to `styles.typ` (unless a file defines `annotated`) and imports `annotated`; change their look there. `#marker[1]` is an inline style, for the text that explains the numbers.
+
 == Tables
 
 A Typst `#table` can be edited in the Visual editor:

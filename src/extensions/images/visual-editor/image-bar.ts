@@ -1,4 +1,4 @@
-// The bar floating above a selected image: its caption and preset widths. See images in ../images.ts.
+// The bar floating above a selected image: its caption, preset widths and markers. See images in ../images.ts.
 import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { NodeSelection, type Selection } from '@tiptap/pm/state';
@@ -6,7 +6,9 @@ import { Disposable } from '../../../core/disposable/disposable';
 import { registerChainButton, svg, type Anchor, type FloatingBar, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
 import type { ExtensionContext } from '../../../hosts/extension-host/extension-host';
 import type { WindowApi } from '../../../hosts/window/window';
+import type { TypstDocument } from '../../../core/typst-document/typst-document';
 import { imageArg, withImageWidth } from '../model/image-call';
+import { imageMarkers, nextMarker, withMarkers } from '../model/markers';
 
 /** Where the bar asks for a caption: the window's input box. */
 export type ImageBarPrompts = Pick<WindowApi, 'showInputBox'>;
@@ -16,13 +18,21 @@ export const IMAGE_BAR: FloatingBar = { id: 'visualEditor/image', order: 15, lab
 
 /**
  * The image bar's buttons: "Caption" (where the figures extension's commands are there; asks in the window's input
- * box) and the preset widths 25 / 50 / 75 / 100 % of the text width (the image's own pressed). Every change is one undo
- * step.
+ * box), the preset widths 25 / 50 / 75 / 100 % of the text width (the image's own pressed) and "Add marker" (the next
+ * number in the middle of the image, `annotated` imported). Every change is one undo step.
  */
-export function registerImageBarButtons(context: Pick<ExtensionContext, 'commands' | 'window'>, prompts: ImageBarPrompts): Disposable {
+export function registerImageBarButtons(context: Pick<ExtensionContext, 'commands' | 'window'>, prompts: ImageBarPrompts, markersChanged: (document: TypstDocument) => void): Disposable {
   const { commands, window } = context;
   return Disposable.from(
     commands.registerCommand(EDIT_CAPTION, ({ tiptap }: VisualEditorMenuContext) => askCaption(tiptap, prompts)),
+    commands.registerCommand(ADD_MARKER, ({ tiptap, document }: VisualEditorMenuContext) => addMarker(tiptap, document, markersChanged)),
+    window.registerMenuItem<VisualEditorMenuContext>(IMAGE_BAR.id, {
+      command: ADD_MARKER,
+      title: 'Add marker',
+      icon: MARKER_ICON,
+      order: 30,
+      when: ({ tiptap }) => selectedImage(tiptap.state.selection) !== null,
+    }),
     window.registerMenuItem<VisualEditorMenuContext>(IMAGE_BAR.id, {
       command: EDIT_CAPTION,
       title: 'Caption',
@@ -58,6 +68,21 @@ export function registerImageBarButtons(context: Pick<ExtensionContext, 'command
 
 /** "Caption" (the command's argument: the Visual editor menu context). */
 const EDIT_CAPTION = 'images.editCaption';
+
+/** "Add marker" (the command's argument: the Visual editor menu context). */
+const ADD_MARKER = 'images.addMarker';
+
+/** Adds the next marker to the selected image, then `markersChanged` (the import of `annotated`). */
+function addMarker(editor: Editor, document: TypstDocument, markersChanged: (document: TypstDocument) => void): void {
+  const image = selectedImage(editor.state.selection);
+  if (!image) return;
+  const markers = imageMarkers(image.node.attrs.src);
+  const src = withMarkers(image.node.attrs.src, [...markers, nextMarker(markers)]);
+  if (src === image.node.attrs.src) return;
+  editor.view.dispatch(editor.state.tr.setNodeAttribute(image.pos, 'src', src));
+  editor.view.focus();
+  markersChanged(document);
+}
 
 /** The selected image block and its position, if an image is selected. */
 function selectedImage(selection: Selection): { node: Node; pos: number } | null {
@@ -101,5 +126,7 @@ async function askCaption(editor: Editor, prompts: ImageBarPrompts): Promise<voi
 
 /** Width presets (keyboard-friendly resizing; any other width by dragging a handle). */
 const PRESETS = [25, 50, 75, 100];
+
+const MARKER_ICON = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="4"/>');
 
 const CAPTION_ICON = svg('<rect x="4" y="3" width="16" height="12" rx="2"/><path d="M6 19h12"/>');

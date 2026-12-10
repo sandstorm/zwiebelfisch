@@ -1,4 +1,5 @@
 // Images in the Visual editor. See images in ../images.ts.
+import type { SyntaxNode } from '@lezer/common';
 import { Extension, Node, type Editor } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import { Disposable } from '../../../core/disposable/disposable';
@@ -9,6 +10,8 @@ import type { TypstDocument } from '../../../core/typst-document/typst-document'
 import { hasOnlyArguments, withHash } from '../../../core/typst-syntax/typst-syntax';
 import { svg, type RawBoxRenderer, type TypstNodeSpec, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
 import type { ExtensionContext } from '../../../hosts/extension-host/extension-host';
+import type { TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
+import { ANNOTATED } from '../model/markers';
 import { imageFilePastes, insertImages } from './image-insertion';
 import { imagePath } from './image-syntax';
 import { IMAGE_BAR, registerImageBarButtons } from './image-bar';
@@ -17,8 +20,8 @@ import { IMAGE_ACCEPT } from '../model/image-files';
 
 /**
  * Images in the Visual editor:
- * - `#image("literal path", ..)` blocks, also as a figure's body: code in a box, shown as the image file with resize
- *   handles
+ * - `#image("literal path", ..)` blocks, also as a figure's body and with markers (`annotated(image(..), (x%, y%))`):
+ *   code in a box, shown as the image file with resize handles and draggable markers
  * - a bar above the selected image (width; a caption where figures are available)
  * - "Insert image": a path, or the project's images and uploads
  * - image files pasted into the text, uploaded and inserted
@@ -30,7 +33,7 @@ export function registerImages(context: Pick<ExtensionContext, 'visualEditor' | 
   return Disposable.from(
     visualEditor.registerNode(imageSpec()),
     visualEditor.registerFloatingBar(IMAGE_BAR),
-    registerImageBarButtons(context, options.prompts),
+    registerImageBarButtons(context, options.prompts, (document) => void importAnnotated(document, options)),
     visualEditor.registerTiptapExtension((editor) => imageUploads(options.assets(editor.document), options.prompts, pickers)),
     commands.registerCommand(INSERT_IMAGE, ({ tiptap, document }: VisualEditorMenuContext) => chooseImage(tiptap, options.assets(document), options.prompts, pickers.get(tiptap))),
     window.registerMenuItem<VisualEditorMenuContext>('visualEditor/insert', {
@@ -43,7 +46,7 @@ export function registerImages(context: Pick<ExtensionContext, 'visualEditor' | 
     }),
     // image boxes are raw boxes, too: drawn as their image file rather than as a compiled snippet (priority 100)
     visualEditor.registerRawBoxRenderer((editor) => imageRenderer(options.imageUrls(editor.document)), { priority: 110 }),
-    visualEditor.registerRawBoxBehavior((box) => (box.node().type.name === 'image' ? new ImageTools(box) : null)),
+    visualEditor.registerRawBoxBehavior((box) => (box.node().type.name === 'image' ? new ImageTools(box, () => void importAnnotated(box.editor.document, options)) : null)),
   );
 }
 
@@ -66,6 +69,11 @@ export interface ImagesOptions {
   imageUrls(document: TypstDocument): ImageUrls;
   /** Where "Insert image" and the image tools ask, and refused uploads are told. */
   prompts: ImagePrompts;
+  /**
+   * Makes `annotated` (the markers on an image) usable in `document`: defined in a project file and imported there;
+   * resolves to why it could not, or null.
+   */
+  importMarkers(document: TypstDocument): Promise<string | null>;
 }
 
 /** Where the Visual editor gets images to insert from: the host's project files. */
@@ -77,20 +85,16 @@ export interface ImageAssets {
 }
 
 function imageSpec(): TypstNodeSpec {
+  const block = (p: TypstParseContext, call: SyntaxNode, sep: string | null) => {
+    const src = p.text(withHash(call));
+    return hasOnlyArguments(call) && imagePath(src) !== null ? p.schema.nodes.image.create({ src, sep }) : null;
+  };
   return {
     name: 'image',
     tiptap: Image,
     typst: {
-      parseTypst: {
-        calls: {
-          image: {
-            block: (p, call, sep) => {
-              const src = p.text(withHash(call));
-              return hasOnlyArguments(call) && imagePath(src) !== null ? p.schema.nodes.image.create({ src, sep }) : null;
-            },
-          },
-        },
-      },
+      // `annotated(image(..), (12%, 20%), ..)`: an image with markers (see model/markers.ts)
+      parseTypst: { calls: { image: { block }, [ANNOTATED]: { block } } },
       labelled: true,
     },
     view: { box: 'code' },
@@ -167,6 +171,12 @@ const UPLOAD: ImageChoice = { label: 'Upload image…' };
 const ENTER_PATH: ImageChoice = { label: 'Enter a path…' };
 
 const ICON = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>');
+
+/** After markers changed in `document`: `annotated` imported (`ImagesOptions.importMarkers`); a refusal is an error message. */
+async function importAnnotated(document: TypstDocument, options: ImagesOptions): Promise<void> {
+  const problem = await options.importMarkers(document);
+  if (problem !== null) void options.prompts.showErrorMessage(`The marker functions were not added: ${problem}`);
+}
 
 /** Image boxes show their file (following path edits at once). */
 function imageRenderer(urls: ImageUrls): RawBoxRenderer {

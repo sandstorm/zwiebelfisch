@@ -2,10 +2,15 @@
 // ../images.ts.
 import { PathReference } from '../../../core/paths/paths';
 import { decodeString, quote } from '../../../core/typst-syntax/typst-syntax';
+import { imageCallRange } from '../model/markers';
 
-/** The path of the image an `#image("path", ..)` call (or a figure's `image(..)`) shows; null if it is not a call with a literal path. */
+/**
+ * The path of the image an `#image("path", ..)` call (or a figure's `image(..)`, also inside `annotated(..)`) shows;
+ * null if it is not a call with a literal path.
+ */
 export function imagePath(src: string): PathReference | null {
-  const literal = /^#?image\(\s*("(?:[^"\\\n]|\\.)*")/.exec(src);
+  const range = imageCallRange(src);
+  const literal = range && /^#?image\(\s*("(?:[^"\\\n]|\\.)*")/.exec(src.slice(range.from, range.to));
   const path = literal && decodeString(literal[1]);
   return path ? PathReference.of(path) : null;
 }

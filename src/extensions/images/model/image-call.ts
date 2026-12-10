@@ -3,20 +3,29 @@
 // change. See images in ../images.ts.
 import type { SyntaxNode } from '@lezer/common';
 import { typstParser } from 'codemirror-lang-typst/lezer';
+import { imageCallRange } from './markers';
 
-/** The source of argument `name` of the image call `call`, or null if it has none. */
+/** The source of argument `name` of the image call `call` (also inside `annotated(..)`), or null if it has none. */
 export function imageArg(call: string, name: string): string | null {
-  const arg = parseArgs(call)?.named.get(name);
-  return arg ? call.slice(arg.value.from, arg.value.to) : null;
+  const range = imageCallRange(call);
+  const image = range && call.slice(range.from, range.to);
+  const arg = image && parseArgs(image)?.named.get(name);
+  return arg ? image.slice(arg.value.from, arg.value.to) : null;
 }
 
 /**
- * `call` with argument `name` set to `value` (Typst code), or removed when
- * `value` is null. Only that argument's text changes: an existing value is
- * replaced, a new argument goes right after the last one, a removed one takes
- * the comma before it along. Calls it cannot read are returned unchanged.
+ * `call` with argument `name` of its image call (also inside `annotated(..)`) set to `value` (Typst code), or removed
+ * when `value` is null. Only that argument's text changes: an existing value is replaced, a new argument goes right
+ * after the last one, a removed one takes the comma before it along. Calls it cannot read are returned unchanged.
  */
 export function withImageArg(call: string, name: string, value: string | null): string {
+  const range = imageCallRange(call);
+  if (!range) return call;
+  return call.slice(0, range.from) + withArg(call.slice(range.from, range.to), name, value) + call.slice(range.to);
+}
+
+/** `withImageArg` of a plain image call. */
+function withArg(call: string, name: string, value: string | null): string {
   const parsed = parseArgs(call);
   if (!parsed) return call;
   const arg = parsed.named.get(name);
