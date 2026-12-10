@@ -750,7 +750,7 @@ Each kind has an explicit tie-breaker, so the result never depends on the list's
   columns: (auto, 2fr, 1fr),
   table.header[Extension][What it adds][Through],
   [`codeEditing`], [the Source editors' basic setup, Tab indenting, wrapped lines; the look of every CodeMirror], [source editor],
-  [`typstLanguage`], [Typst highlighting, the help sheet "Typst basics"; a dropped Typst file becomes `#include "…"`], [source editor, help, drop edit],
+  [`typstLanguage`], [Typst highlighting, the project's files completed in paths (`#include "…"`, `image("…")`), the help sheet "Typst basics"; a dropped Typst file becomes `#include "…"`], [source editor, help, drop edit],
   [`imports`], [pasted Typst gets the imports it needs], [paste edit],
   [`markdown`], [Markdown pasted as Typst], [paste edit],
   [`wordProcessors`], [HTML from Word, Google Docs, LibreOffice cleaned before the Visual editor reads it], [Tiptap extension],

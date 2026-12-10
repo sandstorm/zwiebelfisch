@@ -21,7 +21,21 @@ export function findFilePaths(source: TypstSource, options: { from?: number; to?
     from: options.from,
     to: options.to,
     enter: (node) => {
-      for (const path of pathsOf(node.node, text)) found.push(path);
+      for (const path of pathsOf(node.node, text)) if (path.path !== '' && !isPackage(path.path)) found.push(path);
+    },
+  });
+  return found;
+}
+
+/** The file path string `offset` is in or at the end of (as `findFilePaths` finds them, an empty `""` too), or null; never a package. */
+export function filePathAt(source: TypstSource, offset: number): PathInSource | null {
+  const text = sourceText(source);
+  let found: PathInSource | null = null;
+  syntaxTree(source).iterate({
+    from: offset,
+    to: offset,
+    enter: (node) => {
+      found ??= pathsOf(node.node, text).find((path) => path.from <= offset && offset <= path.to && !isPackage(path.path)) ?? null;
     },
   });
   return found;
@@ -245,12 +259,12 @@ function pathsOf(node: SyntaxNode, text: string): PathInSource[] {
 /** `import "…"` / `include "…"`. */
 function importPaths(node: SyntaxNode, text: string): PathInSource[] {
   const string = node.getChild('Str');
-  return string ? onlyFiles([pathIn(string, text, node.name === 'ModuleImport' ? 'import' : 'include')]) : [];
+  return string ? [pathIn(string, text, node.name === 'ModuleImport' ? 'import' : 'include')] : [];
 }
 
-/** Not packages, not empty. */
-function onlyFiles(paths: PathInSource[]): PathInSource[] {
-  return paths.filter((found) => found.path !== '' && !found.path.startsWith('@'));
+/** `@preview/merman:0.4.0`: a package, no file. */
+function isPackage(path: string): boolean {
+  return path.startsWith('@');
 }
 
 function pathIn(string: SyntaxNode, text: string, call: PathCall): PathInSource {
@@ -274,7 +288,7 @@ function callPaths(node: SyntaxNode, text: string): PathInSource[] {
   const first = name ? firstPositional(node.getChild('Args')) : null;
   if (!name || !first) return [];
   const strings = first.name === 'Array' && name === 'bibliography' ? first.getChildren('Str') : first.name === 'Str' ? [first] : [];
-  return onlyFiles(strings.map((string) => pathIn(string, text, name)));
+  return strings.map((string) => pathIn(string, text, name));
 }
 
 function pathCall(callee: string): PathCall | null {

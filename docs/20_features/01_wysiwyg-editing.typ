@@ -19,6 +19,7 @@ The Source tab of a Typst file shows its text as written, in #link("https://code
 
 - It edits the same text as the Visual editor; cursor and undo history survive a tab switch.
 - Errors and warnings are underlined.
+- In the path of `#include "…"`, `#import "…"`, `image("…")`, `json("…")` and the like, it suggests the project's files that fit (Typst files, images, data); Ctrl+Space shows them too.
 
 == Styling and shortcuts
 
