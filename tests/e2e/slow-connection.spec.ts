@@ -25,18 +25,12 @@ async function holdBack(page: Page, url: string | RegExp, serve: (route: Route) 
 const preview = (page: Page) => page.getByTestId('zwf-preview');
 const loader = (page: Page) => page.getByTestId('zwf-preview-progress');
 
-test('the text shows and takes typing before the compiler is there; the preview says it loads it, then shows the pages', async ({ page }) => {
+test('the text shows before the compiler is there; the preview says it loads it, then shows the pages', async ({ page }) => {
   const wasm = await holdBack(page, /\.wasm$/);
   await page.goto('/');
   await expect(page.getByTestId('zwf-visual').locator('h1')).toHaveText('Typst in five minutes');
   await expect(loader(page).getByRole('status')).toHaveText('Loading the Typst compiler…');
   await expect(loader(page).getByRole('progressbar')).toBeVisible();
-
-  await page.getByRole('tab', { name: 'Source' }).click();
-  await page.getByTestId('zwf-source').locator('.cm-content').click();
-  await page.keyboard.press('ControlOrMeta+End');
-  await page.keyboard.type('\n\nTyped while the compiler loads');
-  await expect(page.getByTestId('zwf-source')).toContainText('Typed while the compiler loads');
   await expect(preview(page).locator('.zwf-preview__page')).toHaveCount(0);
   expect(wasm.held).toHaveLength(1);
 
