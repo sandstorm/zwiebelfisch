@@ -13,12 +13,22 @@ const PACKAGES = join(ROOT, '.cache/typst-packages');
 /**
  * Serves every request to the baseURL host from disk: the examples and the
  * library build from the repository root, everything else from dist/demo.
+ * Closes the browser contexts a test opened itself (`browser.newContext()`, a user each) when it ends.
  */
-export const test = base.extend({
+export const test = base.extend<{ closeOwnContexts: void }>({
   page: async ({ page, baseURL }, use) => {
     await serve(page, baseURL!);
     await use(page);
   },
+  // left open, their pages go on rendering and syncing, and the worker's browser slows down test after test
+  closeOwnContexts: [
+    async ({ browser }, use) => {
+      const before = new Set(browser.contexts());
+      await use();
+      await Promise.all(browser.contexts().filter((context) => !before.has(context)).map((context) => context.close()));
+    },
+    { auto: true },
+  ],
 });
 
 /**
