@@ -3,7 +3,7 @@
 import type { Event } from '../../../core/event-emitter/event-emitter';
 import { PathReference, ProjectPath } from '../../../core/paths/paths';
 import type { Project } from '../../../core/project/project';
-import { ProjectIndex, type Later } from '../../../core/project-index/project-index';
+import { ProjectIndex } from '../../../core/project-index/project-index';
 import type { SourceOffset, TextChange, TypstDocument } from '../../../core/typst-document/typst-document';
 import { calculateImportChange } from '../../../core/typst-syntax/typst-syntax';
 import { scanStyles, type FoundStyle, type TypstStyle } from './discover';
@@ -11,20 +11,20 @@ import { STYLES_FILE } from './new-style';
 
 /**
  * The styles of a project's Typst files. Always current for who asks; listeners hear about changes of the style list
- * only, `later` (see `ProjectIndex`).
+ * only, once nothing changed for a moment (see `ProjectIndex`).
  */
 export class TypstStyleIndex implements ProjectStyles {
   private readonly index: ProjectIndex<FoundStyle[], TypstStyle>;
   readonly onDidChange: Event<void>;
 
-  constructor(private readonly project: Project, later?: Later) {
+  constructor(private readonly project: Project) {
     this.index = new ProjectIndex(project, {
       scan: (path) => {
         const document = project.document(path);
         return document ? scanStyles(document) : null;
       },
       entries: (styles, path) => styles.map((style) => ({ ...style, path })),
-    }, later);
+    });
     this.onDidChange = this.index.onDidChange;
   }
 

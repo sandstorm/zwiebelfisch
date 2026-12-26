@@ -2,7 +2,7 @@
 import type { Event } from '../../../core/event-emitter/event-emitter';
 import { ProjectPath } from '../../../core/paths/paths';
 import type { Project } from '../../../core/project/project';
-import { ProjectIndex, type Later } from '../../../core/project-index/project-index';
+import { ProjectIndex } from '../../../core/project-index/project-index';
 import type { TypstDocument } from '../../../core/typst-document/typst-document';
 import { calculateReferenceRenames, scanBibliography, scanTypst, type FoundLabel, type Scan } from './scan';
 
@@ -10,22 +10,26 @@ import { calculateReferenceRenames, scanBibliography, scanTypst, type FoundLabel
  * The labels of a project's files — Typst labels (`<intro>`, with what they
  * label: a heading and its text, a figure and its caption, …) and the keys of
  * `.bib` bibliographies — and how often each is referenced. Always current for who asks; listeners hear about changes of
- * the label list only, `later` (see `ProjectIndex`).
+ * the label list only, once nothing changed for a moment (see `ProjectIndex`).
  */
 export class LabelIndex implements ProjectLabels {
   private readonly index: ProjectIndex<Scan, LabelInfo>;
   readonly onDidChange: Event<void>;
 
-  constructor(private readonly project: Project, later?: Later) {
+  constructor(private readonly project: Project) {
     this.index = new ProjectIndex(project, {
       scan: (path) => this.scan(path),
       entries: ({ labels }, path) => labels.map((label) => ({ ...label, path })),
-    }, later);
+    });
     this.onDidChange = this.index.onDidChange;
   }
 
   labels(): readonly LabelInfo[] {
     return this.index.entries();
+  }
+
+  get knownLabels(): readonly LabelInfo[] {
+    return this.index.known;
   }
 
   referenceCount(name: string): number {
@@ -65,6 +69,8 @@ export interface LabelInfo extends FoundLabel {
 export interface ProjectLabels {
   /** Every label of the project, by file (in the project's order) and then in source order. */
   labels(): readonly LabelInfo[];
+  /** The labels as of the last `onDidChange`: for who reads while a key is handled (`labels` may have to read files). */
+  readonly knownLabels: readonly LabelInfo[];
   /** How many references (`@name`) to label `name` the project has. */
   referenceCount(name: string): number;
   /** Renames the references to `from` in every Typst file except `except`, one change per file. */

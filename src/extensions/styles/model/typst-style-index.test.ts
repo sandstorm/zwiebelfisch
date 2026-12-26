@@ -1,5 +1,5 @@
 // Tests for typst-style-index.ts (TypstStyleIndex) and new-style.ts (calculateNewStyleChange).
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Project } from '../../../core/project/project';
 import { scanStyles } from './discover';
 import { calculateNewStyleChange } from './new-style';
@@ -8,7 +8,11 @@ import { ProjectPath } from '../../../core/paths/paths';
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 
 const path = ProjectPath.of;
-const later = () => new Promise<void>((resolve) => setTimeout(resolve));
+/** The pause in typing after which an index tells what changed. */
+const pause = () => vi.runAllTimers();
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
 
 const STYLES = '/// @style block Note\n#let note(body) = block(body)\n';
 
@@ -32,16 +36,16 @@ describe('TypstStyleIndex', () => {
     ]);
   });
 
-  it('lists the project styles and tells listeners when the list changes, not on every edit', async () => {
+  it('lists the project styles and tells listeners when the list changes, not on every edit', () => {
     const { project, index } = setup();
     expect(index.styles()).toEqual([{ name: 'note', kind: 'block', label: 'Note', path: path('/styles.typ') }]);
     const listener = vi.fn();
     index.onDidChange(listener);
     project.document(path('/main.typ'))!.setText('= Doc\n\nText\n', 'test');
-    await later();
+    pause();
     expect(listener).not.toHaveBeenCalled();
     project.document(path('/styles.typ'))!.setText(`${STYLES}/// @style inline Key\n#let key(body) = strong(body)\n`, 'test');
-    await later();
+    pause();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(index.styles().map((s) => s.name)).toEqual(['note', 'key']);
     project.apply({ kind: 'delete', path: path('/styles.typ') });

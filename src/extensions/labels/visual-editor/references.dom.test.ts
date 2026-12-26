@@ -2,7 +2,7 @@
 // Tests for visual-editor.ts in a VisualEditor (jsdom): chips with hints, label tags, the @ list, renaming with references.
 import { readFileSync } from 'node:fs';
 import type { Editor } from '@tiptap/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Project } from '../../../core/project/project';
 import { LabelIndex } from '../model/label-index';
 import { createVisualEditor, TestPrompts, type, visualEditorExtension } from '../../../testing/testing';
@@ -68,8 +68,7 @@ describe('references in the Visual editor', () => {
     expect(chip(parent, 'method').title).toContain('no label <method>');
     const method = project.document(path('/chapters/method.typ'))!;
     method.setText(method.text.replace('<approach>', '<method>'), 'test');
-    await tick();
-    expect(chip(parent, 'method').classList.contains('zwf-labels__ref--unknown')).toBe(false);
+    await vi.waitFor(() => expect(chip(parent, 'method').classList.contains('zwf-labels__ref--unknown')).toBe(false));
   });
 
   it('shows the heading label as a tag in the heading, not as a raw box', () => {

@@ -1,4 +1,4 @@
-import { Disposable } from '../disposable/disposable';
+import type { Disposable } from '../disposable/disposable';
 import { EventEmitter, type Event } from '../event-emitter/event-emitter';
 import type { ProjectPath } from '../paths/paths';
 import { perf } from '../perf/perf';
@@ -8,10 +8,10 @@ import type { FileChange, Project } from '../project/project';
  * A list read from a project's files and kept up to date, such as its labels or its styles. Every file is scanned once
  * and again after it changed.
  *
- * Typing does not wait for it: changed files are scanned `later` (in the widget: after the next frame), several changes
- * at once.
+ * Typing does not wait for it: changed files are scanned once nothing changed for a moment (`PAUSE_MS`).
  * - Who reads (`entries`, `scans`) gets the current state always: files still waiting are scanned right away.
- * - Listeners are told later, and only if the list changed. Reading never calls them, so it is safe
+ * - Who reads while a key is handled takes `known`, which scans nothing: the list the listeners were told last.
+ * - Listeners are told after the pause, and only if the list changed. Reading never calls them, so it is safe
  *   anywhere, also while an editor applies a change.
  */
 export class ProjectIndex<Scan, Entry> {
@@ -20,15 +20,13 @@ export class ProjectIndex<Scan, Entry> {
   private readonly changed = new EventEmitter<void>();
   readonly onDidChange: Event<void> = this.changed.event;
   private list: readonly Entry[] = [];
-  /** The list the listeners know. */
   private told: readonly Entry[];
   private readonly subscription: Disposable;
-  private scheduled: Disposable | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly project: Project,
     private readonly reader: ProjectIndexReader<Scan, Entry>,
-    private readonly later: Later = inLaterTask,
   ) {
     for (const path of project.paths()) this.stale.add(path);
     this.told = this.entries();
@@ -41,6 +39,11 @@ export class ProjectIndex<Scan, Entry> {
     return this.list;
   }
 
+  /** The entries as the listeners know them, without scanning: files changed since are not in it yet. */
+  get known(): readonly Entry[] {
+    return this.told;
+  }
+
   /** What was read from each file. */
   scans(): ReadonlyMap<ProjectPath, Scan> {
     this.refresh();
@@ -50,17 +53,15 @@ export class ProjectIndex<Scan, Entry> {
   /** Stops following the project; listeners hear nothing more. */
   dispose(): void {
     this.subscription.dispose();
-    this.scheduled?.dispose();
+    clearTimeout(this.timer);
     this.changed.dispose();
   }
 
   private follow(change: FileChange): void {
     if (change.kind === 'rename') this.stale.add(change.from);
     this.stale.add(change.path);
-    this.scheduled ??= this.later(() => {
-      this.scheduled = null;
-      this.tell();
-    });
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.tell(), PAUSE_MS);
   }
 
   private tell(): void {
@@ -86,13 +87,8 @@ export class ProjectIndex<Scan, Entry> {
   }
 }
 
-/** Calls `run` once, later; disposing the result calls it off. The widget's is `afterFrame`. */
-export type Later = (run: () => void) => Disposable;
-
-const inLaterTask: Later = (run) => {
-  const timer = setTimeout(run);
-  return new Disposable(() => clearTimeout(timer));
-};
+/** Longer than between two keys of someone typing. */
+const PAUSE_MS = 200;
 
 /** How an index reads files. */
 export interface ProjectIndexReader<Scan, Entry> {

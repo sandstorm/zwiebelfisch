@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Editor } from '@tiptap/core';
 import { perf } from '../core/perf/perf';
-import { afterFrame } from '../hosts/after-frame/after-frame';
 import { createEditor, type EditorOptions } from './editor';
 
 const engine = vi.hoisted(() => {
@@ -61,9 +60,12 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => ({
   },
 }));
 
+const mounted: { dispose(): void }[] = [];
+
 function mount(options: Partial<EditorOptions> = {}) {
   const host = document.body.appendChild(document.createElement('div'));
   const editor = createEditor(host, { source: '= Hello\n\n#foo()', ...options });
+  mounted.push(editor);
   const panel = host.querySelector<HTMLElement>('[data-testid=zwf-devtools]')!;
   const toggle = host.querySelector<HTMLElement>('[data-testid=zwf-panel-toggle-devtools]')!;
   /** Shows the devtools panel (instead of the preview), or the preview again. */
@@ -83,6 +85,8 @@ function mount(options: Partial<EditorOptions> = {}) {
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 afterEach(() => {
+  // else its timers go on in the next test, and are measured there
+  for (const editor of mounted.splice(0)) editor.dispose();
   document.body.replaceChildren();
   // the panel picked is remembered for the session
   sessionStorage.clear();
@@ -220,6 +224,7 @@ describe('devtools', () => {
     await vi.waitFor(() => expect(status.textContent).toMatch(/^Typing 95%: [\d.]+ ms$/), 3000);
     await frame();
     expect(content.textContent).toContain('Measuring: 1 keys');
+    for (const part of ['key.wait', 'key.work', 'key.idle', 'key.paint', '· handled ']) expect(content.textContent).toContain(part);
     for (const name of ['convert.parse', 'document.parse', 'listener.visualEditor.document.onDidChange', 'listener.labels.project.onDidChangeFile']) expect(content.textContent).toContain(name);
 
     editor.updateSettings({ 'devtools.measure': undefined });
@@ -240,23 +245,25 @@ describe('devtools', () => {
     expect(names.filter((name) => name.endsWith('.parse') && !name.startsWith('convert'))).toEqual(['document.parse']);
   });
 
-  it('reads the labels and styles after the frame of a key typed in the Visual editor, not before', async () => {
+  it('reads the labels and styles once the typing pauses, not between keys', async () => {
     const source = '/// @style block Note\n#let note(body) = body\n\n= Hello <intro>\n\nSee @intro.';
     const { host, editor, tab } = mount({ source });
     // the panel shown, as while measuring: it logs the events, and must not make work itself
     tab('Performance');
-    await new Promise<void>((resolve) => afterFrame(resolve));
+    await frame();
     const names: string[] = [];
     const collecting = perf.collect(({ name }) => names.push(name));
+    const read = () => names.filter((name) => ['document.parse', 'text.parse', 'project.index'].includes(name));
     const { editor: tiptap } = host.querySelector('.ProseMirror') as unknown as { editor: Editor };
-    tiptap.view.dispatch(tiptap.state.tr.insertText('!', tiptap.state.doc.content.size - 1));
-    expect(editor.source).toBe(`${source}!`);
+    for (const key of ['!', '?']) {
+      tiptap.view.dispatch(tiptap.state.tr.insertText(key, tiptap.state.doc.content.size - 1));
+      await frame();
+    }
+    expect(editor.source).toBe(`${source}!?`);
     expect(names).toContain('pm.transaction');
-    const late = ['document.parse', 'text.parse', 'project.index'];
-    expect(names.filter((name) => late.includes(name))).toEqual([]);
-    await new Promise<void>((resolve) => afterFrame(resolve));
-    collecting.dispose();
+    expect(read()).toEqual([]);
     // the labels' scan parses, the styles' takes the same tree
-    expect(names.filter((name) => late.includes(name))).toEqual(['document.parse', 'project.index', 'project.index']);
+    await vi.waitFor(() => expect(read()).toEqual(['document.parse', 'project.index', 'project.index']));
+    collecting.dispose();
   });
 });

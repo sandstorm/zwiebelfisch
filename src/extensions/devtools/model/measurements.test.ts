@@ -49,6 +49,15 @@ describe('MeasurementLog', () => {
     expect(averageWork(keys)).toEqual([{ name: 'text.parse', own: 1.5, total: 1.5, calls: 1 }]);
   });
 
+  it('gives each key its own parts, also of two keys drawn in one frame; they are no work', () => {
+    const first = measured('type.visual', 100, 20);
+    const second = measured('type.visual', 110, 10);
+    const parts = [measured('key.wait', 100, 1, first.id), measured('key.wait', 110, 2, second.id), measured('key.work', 112, 3, second.id)];
+    const keys = logOf(first, second, ...parts).keystrokes();
+    expect(keys.map((key) => key.parts.map(({ name, duration }) => [name, duration]))).toEqual([[['key.wait', 1]], [['key.wait', 2], ['key.work', 3]]]);
+    expect(keys.flatMap(({ work }) => work)).toEqual([]);
+  });
+
   it('sums up every name, the most time first, and forgets when cleared but for the context', () => {
     const log = logOf(measured('text.parse', 0, 1), measured('text.parse', 1, 3), measured('compile.worker', 0, 50));
     expect(log.statistics().map(({ name, count, max }) => [name, count, max])).toEqual([['compile.worker', 1, 50], ['text.parse', 2, 3]]);

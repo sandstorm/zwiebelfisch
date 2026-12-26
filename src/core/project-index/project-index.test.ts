@@ -1,11 +1,15 @@
 // Tests for project-index.ts.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectPath } from '../paths/paths';
 import { Project } from '../project/project';
 import { ProjectIndex } from './project-index';
 
 const MAIN = ProjectPath.of('/main.typ');
-const later = () => new Promise<void>((resolve) => setTimeout(resolve));
+/** The pause in typing after which an index tells what changed. */
+const pause = () => vi.runAllTimers();
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
 
 /** An index of the words in capitals. */
 function setup() {
@@ -20,38 +24,40 @@ function setup() {
 }
 
 describe('ProjectIndex', () => {
-  it('scans a changed file later, once for several changes, then tells the listeners', async () => {
+  it('scans a changed file after a pause, once for several changes, then tells the listeners', () => {
     const { index, scan, listener, write } = setup();
     write('one TWO THREE');
     write('one TWO FOUR');
     expect(scan).not.toHaveBeenCalled();
-    await later();
+    pause();
     expect(scan).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledTimes(1);
     expect(index.entries()).toEqual(['TWO', 'FOUR']);
   });
 
-  it('gives who reads meanwhile the current state, and tells the listeners only later', async () => {
+  it('gives who reads before the pause the current state, or the known one, and tells the listeners only after it', () => {
     const { index, scan, listener, write } = setup();
     write('THREE');
+    expect(index.known).toEqual(['TWO']);
+    expect(scan).not.toHaveBeenCalled();
     expect(index.entries()).toEqual(['THREE']);
     expect([...index.scans().values()]).toEqual([['THREE']]);
     expect(listener).not.toHaveBeenCalled();
-    await later();
+    pause();
     expect(scan).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps its list and tells no one when the entries stay the same', async () => {
+  it('keeps its list and tells no one when the entries stay the same', () => {
     const { index, listener, write } = setup();
     const before = index.entries();
     write('another TWO');
-    await later();
+    pause();
     expect(index.entries()).toBe(before);
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('forgets deleted files, and tells no one once disposed', async () => {
+  it('forgets deleted files, and tells no one once disposed', () => {
     const { project, index, listener, write } = setup();
     project.apply({ kind: 'create', path: ProjectPath.of('/a.typ'), content: 'A' });
     expect(index.entries()).toEqual(['TWO', 'A']);
@@ -59,7 +65,7 @@ describe('ProjectIndex', () => {
     expect(index.entries()).toEqual(['TWO']);
     write('THREE');
     index.dispose();
-    await later();
+    pause();
     expect(listener).not.toHaveBeenCalled();
   });
 });

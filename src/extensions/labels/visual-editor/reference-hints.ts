@@ -9,14 +9,15 @@ import type { LabelInfo, ProjectLabels } from '../model/label-index';
 /**
  * Decorates every reference chip with what its label labels (`data-hint`; nothing extra is drawn inline, the hover is
  * the reference's document link: "Go to …") or, when the project has no such label, marks it unknown (wavy
- * underline, a tooltip saying why; Typst reports the same error). Follows edits and changes of the project's labels.
+ * underline, a tooltip saying why; Typst reports the same error). Follows edits, and changes of the project's labels
+ * once the typing pauses.
  */
 export function referenceHints(labels: ProjectLabels): Plugin {
   return new Plugin({
     key,
     state: {
       init: (_, state) => hints(state.doc, labels.labels()),
-      apply: (tr, old) => (tr.docChanged || tr.getMeta(key) ? hints(tr.doc, labels.labels()) : old),
+      apply: (tr, old) => (tr.docChanged || tr.getMeta(key) ? hints(tr.doc, labels.knownLabels) : old),
     },
     props: { decorations: (state) => key.getState(state) },
     view: (view) => {

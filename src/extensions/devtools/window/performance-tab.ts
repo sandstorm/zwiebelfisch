@@ -4,7 +4,7 @@ import { averageWork, milliseconds, summary, type Keystroke, type MeasurementLog
 import { element, type Tab } from './dom';
 
 /**
- * What typing waits for: how long keys take until their frame, where that time goes on average, the slowest keys each
+ * What typing waits for: how long keys take until their frame, the parts of that time, the work in it on average, the slowest keys each
  * with its own work, and every measurement's numbers. Measuring is switched on here (the setting `devtools.measure`),
  * cleared, and saved as a file.
  */
@@ -57,17 +57,27 @@ export class PerformanceTab implements Tab {
     const slowest = [...keystrokes].sort((a, b) => b.duration - a.duration).slice(0, SLOWEST);
     return [
       this.#section('Key pressed until its frame', this.#table(['Editor', 'Keys', 'Median', '95%', 'Max'], editors)),
+      this.#section('Parts of that time', this.#table(['Part', 'Median', '95%', 'Max'], this.#parts(keystrokes))),
       this.#section('Where the time goes, per key', this.#work(averageWork(keystrokes))),
       this.#section('Slowest keys', ...slowest.map((key) => this.#keystroke(key))),
     ];
+  }
+
+  #parts(keystrokes: readonly Keystroke[]): string[][] {
+    return PARTS.flatMap(({ name }) => {
+      const durations = keystrokes.flatMap(({ parts }) => parts.filter((part) => part.name === name).map(({ duration }) => duration));
+      if (durations.length === 0) return [];
+      const { median, p95, max } = summary(durations);
+      return [[name, ...[median, p95, max].map(milliseconds)]];
+    });
   }
 
   #keystroke(key: Keystroke): HTMLElement {
     const details = element(this.doc, 'details', 'zwf-devtools__fold');
     details.open = this.#unfolded.has(key.start);
     details.addEventListener('toggle', () => (details.open ? this.#unfolded.add(key.start) : this.#unfolded.delete(key.start)));
-    const most = key.work[0] ? ` · most in ${key.work[0].name} (${milliseconds(key.work[0].own)})` : '';
-    details.append(element(this.doc, 'summary', '', `${milliseconds(key.duration)}${most}`), this.#work(key.work));
+    const parts = key.parts.map(({ name, duration }) => ` · ${PARTS.find((part) => part.name === name)?.label} ${milliseconds(duration)}`).join('');
+    details.append(element(this.doc, 'summary', '', `${milliseconds(key.duration)}${parts}`), this.#work(key.work));
     return details;
   }
 
@@ -135,6 +145,14 @@ function describe(name: string): string {
 const EDITORS = [
   { name: 'type.visual', label: 'Visual' },
   { name: 'type.source', label: 'Source' },
+] as const;
+
+/** The parts of a key, in order; `label`: in the line of a slow key. */
+const PARTS = [
+  { name: 'key.wait', label: 'waited' },
+  { name: 'key.work', label: 'handled' },
+  { name: 'key.idle', label: 'until the frame' },
+  { name: 'key.paint', label: 'painted' },
 ] as const;
 
 /** How many of the slowest keys are listed. */

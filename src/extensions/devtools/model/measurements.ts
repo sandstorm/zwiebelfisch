@@ -53,6 +53,8 @@ export class MeasurementLog {
     const byStart = [...this.#measurements].sort((a, b) => a.start - b.start);
     const keys = byStart.filter(isKeystroke);
     const spans = byStart.filter(isSpan);
+    const parts = new Map<number, Measurement[]>(keys.map(({ id }) => [id, []]));
+    for (const part of byStart.filter(isPart)) parts.get(part.parent)?.push(part);
     const nested = new Map<number, number>();
     for (const { parent, duration } of spans) nested.set(parent, (nested.get(parent) ?? 0) + duration);
     let next = 0;
@@ -61,7 +63,7 @@ export class MeasurementLog {
       while (next < spans.length && spans[next].start < key.start) next++;
       const first = next;
       while (next < spans.length && spans[next].start < end) next++;
-      return { name: key.name, start: key.start, duration: key.duration, work: workOf(spans.slice(first, next), nested) };
+      return { name: key.name, start: key.start, duration: key.duration, parts: parts.get(key.id)!, work: workOf(spans.slice(first, next), nested) };
     });
   }
 }
@@ -103,6 +105,8 @@ export interface Keystroke {
   readonly name: MeasurementName;
   readonly start: number;
   readonly duration: number;
+  /** What the time went by with, in order: waiting, handled, waiting for the frame, painted (`key.…`). */
+  readonly parts: readonly Measurement[];
   readonly work: readonly Work[];
 }
 
@@ -161,9 +165,13 @@ function isKeystroke({ name }: Measurement): boolean {
   return name.startsWith('type.');
 }
 
+function isPart({ name }: Measurement): boolean {
+  return name.startsWith('key.');
+}
+
 /** Whether it is work of the main thread: no wait, no other thread's. */
 function isSpan({ name }: Measurement): boolean {
-  return !name.startsWith('type.') && !ELSEWHERE.has(name);
+  return !/^(type|key)\./.test(name) && !ELSEWHERE.has(name);
 }
 
 const ELSEWHERE: ReadonlySet<MeasurementName> = new Set<MeasurementName>(['frame.blocked', 'compile.roundtrip', 'compile.worker']);

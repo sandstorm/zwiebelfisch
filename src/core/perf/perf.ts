@@ -37,9 +37,14 @@ export class Perf {
     }
   }
 
-  /** Adds what was measured elsewhere: `duration` ms from `start` (`performance.now()`), inside no span. */
-  record(name: MeasurementName, start: number, duration: number): void {
-    if (this.enabled) this.#tell({ id: this.#nextId++, parent: 0, name, start, duration });
+  /**
+   * Adds what was measured elsewhere: `duration` ms from `start` (`performance.now()`), as a part of measurement
+   * `parent` (0: of none). Its id.
+   */
+  record(name: MeasurementName, start: number, duration: number, parent = 0): number {
+    const id = this.#nextId++;
+    this.#tell({ id, parent, name, start, duration });
+    return id;
   }
 
   /** Gives `sink` every measurement from now on, a span once it ended (so after the spans inside it). */
@@ -77,6 +82,10 @@ export const perf = new Perf();
 export const MEASUREMENTS = {
   'type.visual': 'A key pressed in the Visual editor until the next frame is drawn',
   'type.source': 'A key pressed in the Source editor until the next frame is drawn',
+  'key.wait': 'Of a key: until the browser hands it to the page (the page was busy)',
+  'key.work': "Of a key: the page handles it, measured by a span or not",
+  'key.idle': 'Of a key: handled, until the browser starts the next frame (idle, or other work)',
+  'key.paint': 'Of a key: the browser lays out and paints the frame',
   'frame.blocked': 'A frame that took longer than 50 ms (told by the browser; Chromium only)',
   'pm.transaction': 'ProseMirror applies a change: every plugin, the page, the text',
   'pm.view': 'ProseMirror updates the page (DOM, decorations, plugin views)',
@@ -88,7 +97,7 @@ export const MEASUREMENTS = {
   'document.parse': "Parsing a document's text for the tree its readers share",
   'text.parse': 'Parsing a text for one reader alone',
   'project.files': 'Collecting the files for a compile',
-  'project.index': 'Reading changed files for a list of the project (labels, styles), after the frame',
+  'project.index': 'Reading changed files for a list of the project (labels, styles), once the typing pauses',
   'compile.post': 'Handing the files to the engine worker',
   'compile.roundtrip': 'A compile, from handing it over to its answer',
   'compile.worker': 'A compile inside the worker',
@@ -101,7 +110,7 @@ export type MeasurementName = keyof typeof MEASUREMENTS | `listener.${string}`;
 export interface Measurement {
   /** Unique on the page; not in order of start. */
   readonly id: number;
-  /** The span it ran in; 0: none. */
+  /** The span it ran in, or the key it is a part of; 0: none. */
   readonly parent: number;
   readonly name: MeasurementName;
   /** In ms, as `performance.now()`. */
