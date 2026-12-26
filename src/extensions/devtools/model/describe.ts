@@ -147,7 +147,7 @@ function isPublic(key: string): boolean {
 function getterValues(value: object): [string, unknown][] {
   const getters = new Set<string>();
   for (let layer = Object.getPrototypeOf(value) as object | null; layer && layer !== Object.prototype; layer = Object.getPrototypeOf(layer) as object | null) {
-    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(layer))) if (descriptor.get && isPublic(key)) getters.add(key);
+    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(layer))) if (descriptor.get && isPublic(key) && !COMPUTED.has(key)) getters.add(key);
   }
   return [...getters].flatMap((key): [string, unknown][] => {
     try {
@@ -159,6 +159,9 @@ function getterValues(value: object): [string, unknown][] {
     }
   });
 }
+
+/** Getters left out: reading them is work (a `TypstDocument` parses its text), which describing an event must not cause. */
+const COMPUTED: ReadonlySet<string> = new Set(['syntaxTree']);
 
 /** `line` with its line breaks as ⏎, cut to `max` characters. */
 function cut(line: string, max: number): string {

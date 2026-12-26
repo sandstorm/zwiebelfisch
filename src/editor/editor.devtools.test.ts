@@ -242,7 +242,9 @@ describe('devtools', () => {
 
   it('reads the labels and styles after the frame of a key typed in the Visual editor, not before', async () => {
     const source = '/// @style block Note\n#let note(body) = body\n\n= Hello <intro>\n\nSee @intro.';
-    const { host, editor } = mount({ source });
+    const { host, editor, tab } = mount({ source });
+    // the panel shown, as while measuring: it logs the events, and must not make work itself
+    tab('Performance');
     await new Promise<void>((resolve) => afterFrame(resolve));
     const names: string[] = [];
     const collecting = perf.collect(({ name }) => names.push(name));

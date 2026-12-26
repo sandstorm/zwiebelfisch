@@ -11,7 +11,7 @@ import type { Measuring } from './performance-tab';
 /**
  * Measures (`perf`) into a log while the settings `devtools.measure` and `devtools.enabled` are on, with the status bar
  * item "Typing 95%: 12 ms" of the latest keys, which shows the results (`show`). `onDidChange` fires after new
- * measurements at most twice a second, so that showing them does not slow down what is measured.
+ * measurements once nothing was measured for half a second: showing them while someone types would slow down the keys.
  */
 export class SwitchedMeasuring implements Measuring {
   readonly log = new MeasurementLog();
@@ -69,11 +69,12 @@ export class SwitchedMeasuring implements Measuring {
     this.#running = Disposable.from(
       perf.collect((measurement) => {
         this.log.add(measurement);
-        this.#timer ??= setTimeout(() => {
+        if (this.#timer) clearTimeout(this.#timer);
+        this.#timer = setTimeout(() => {
           this.#timer = null;
           this.#show();
           this.#changed.fire();
-        }, REDRAW_MS);
+        }, PAUSE_MS);
       }),
       measureKeystrokes(this.context.window.ownerDocument),
     );
@@ -109,7 +110,8 @@ export class SwitchedMeasuring implements Measuring {
   }
 }
 
-const REDRAW_MS = 500;
+/** How long nothing is measured before the results are shown. */
+const PAUSE_MS = 500;
 
 /** How many keys the status bar item speaks for. */
 const LATEST_KEYS = 100;

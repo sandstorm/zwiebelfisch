@@ -37,6 +37,18 @@ describe('formatValue', () => {
     expect(line).toBe('{ textEditor: DocumentEditor { document: TypstDocument {}, viewType: "visualEditor", selection: { from: 1, to: 3 } } }');
   });
 
+  it('does not read a syntax tree: that would parse the text', () => {
+    let parsed = false;
+    class Parsing {
+      get syntaxTree() {
+        parsed = true;
+        return {};
+      }
+    }
+    expect(formatValue(new Parsing()).text).toBe('Parsing {}');
+    expect(parsed).toBe(false);
+  });
+
   it('names elements, functions, bytes, maps and sets; marks cycles', () => {
     expect(formatValue({ nodeType: 1, nodeName: 'SVG' }).text).toBe('<svg>');
     expect(formatValue(function provide() {}).text).toBe('ƒ provide');
