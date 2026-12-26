@@ -3,8 +3,9 @@ import type { Mark, Node } from '@tiptap/pm/model';
 import { TypstConversions } from './typst-conversions';
 import type { Around, TypstSerializeState } from './typst-conversion';
 import { labelSyntax } from './labels';
+import { separator } from './separators';
 import type { InlineLayout } from './unchanged-nodes';
-import { markupSource } from '../../../core/typst-syntax/typst-syntax';
+import { escapeAfterSyntax, markupSource } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * `doc` printed, with its position map (cached in its schema's `TypstConversions.printed`).
@@ -58,6 +59,8 @@ class ProseMirrorToTypstSerializer implements TypstSerializeState {
   private indent = '';
   /** The text so far ends a line: the next one gets `indent` (unless it is empty). */
   private lineStart = false;
+  /** What must follow the atom printed last if no whitespace does (see `terminator`). */
+  private terminator = '';
 
   constructor(private readonly grammar: TypstConversions) {}
 
@@ -98,7 +101,8 @@ class ProseMirrorToTypstSerializer implements TypstSerializeState {
   blocks(container: Node, start: number, defaultSep: string): void {
     container.forEach((child, offset, index) => {
       this.block(child, container, start + offset);
-      if (index < container.childCount - 1) this.hidden(child.attrs.sep ?? defaultSep);
+      const next = container.maybeChild(index + 1);
+      if (next) this.hidden(separator(this.grammar, child, next, defaultSep));
     });
   }
 
@@ -116,9 +120,14 @@ class ProseMirrorToTypstSerializer implements TypstSerializeState {
     printInline(this, this.grammar, block, start);
   }
 
-  item(item: Node, pos: number, prefix: string, indent = '  '): void {
+  item(item: Node, pos: number, prefix: string, indent = `${this.lineIndent()}  `): void {
     this.hidden(prefix);
     this.indented(() => this.blocks(item, pos + 1, '\n'), indent);
+  }
+
+  /** The whitespace starting the present line, besides `indent` (a list inside a table cell's indented lines). */
+  private lineIndent(): string {
+    return /^[ \t]*/.exec(this.text.slice(this.text.lastIndexOf('\n') + 1))![0].slice(this.indent.length);
   }
 
   finish(): Printed {
@@ -170,6 +179,9 @@ class ProseMirrorToTypstSerializer implements TypstSerializeState {
   /** Writes `src` with its lines but empty ones indented by `indent`; the indentation of a line `src` starts is syntax of its own. */
   private write(src: string, kind: Span['kind'], pmFrom: number, pmTo: number): void {
     if (!src) return;
+    const missing = (this.terminator === '\n' ? /^\s*\n/ : /^\s/).test(src) ? '' : this.terminator;
+    this.terminator = kind === 'atom' ? terminator(src) : '';
+    if (missing) this.write(missing, 'syntax', pmFrom, pmFrom);
     if (this.indent && this.lineStart && src[0] !== '\n') this.append(this.indent, 'syntax', pmFrom, pmFrom);
     this.lineStart = src.endsWith('\n');
     this.append(this.indent ? src.replace(/\n(?=[^\n])/g, `\n${this.indent}`) : src, kind, pmFrom, pmTo);
@@ -190,6 +202,12 @@ class ProseMirrorToTypstSerializer implements TypstSerializeState {
     }
     this.spans.push({ from, to: this.text.length, pmFrom, pmTo, kind });
   }
+}
+
+/** The whitespace an atom's source needs after it to end: a line break's `\\` (else an escape), a line comment. */
+function terminator(src: string): string {
+  if (src === '\\') return ' ';
+  return /^\/\/[^\n]*$/.test(src) ? '\n' : '';
 }
 
 /** A block shown as a whole and printed as its `src`: raw blocks, images, page breaks, rules. */
@@ -240,8 +258,7 @@ function printInline(out: TypstSerializeState, grammar: TypstConversions, block:
       hidden(syntax.open);
       open.push({ mark, close: syntax.close });
     });
-    text = guardCall(printedSoFar, text, piece.escaped);
-    if (piece.escaped) text = escapeAfter(grammar, pieces[i - 1]?.node, text);
+    if (piece.escaped) text = guarded(grammar, printedSoFar, pieces[i - 1]?.node, text);
     printedSoFar += text;
     printPiece(out, piece, text);
   });
@@ -252,19 +269,36 @@ function inlinePieces(grammar: TypstConversions, block: Node, start: number): Pi
   const pieces: Piece[] = [];
   let lineStart = true;
   block.forEach((child, offset) => {
-    // only text can be raw text; atoms keep their own source
-    const marks = child.marks.filter((m) => {
-      const spec = grammar.mark(m.type.name);
-      return spec !== undefined && (child.isText || !spec.typst.raw);
-    });
+    const marks = formatting(grammar, child);
     const code = marks.some((m) => grammar.mark(m.type.name)!.typst.raw);
-    const original = code ? null : child.isText ? originalSource(child) : atomSource(grammar, child);
+    const original = code ? null : child.isText ? originalSource(child) : atomSource(grammar, child, block);
     const plain = child.text?.replace(/\n/g, ' ') ?? '';
     const text = original ?? (code ? plain : escapeMarkup(plain, lineStart));
     pieces.push({ marks, text, escaped: original === null && !code, code, node: child, pos: start + offset });
-    lineStart = /\n\s*$/.test(text);
+    lineStart = /\n\s*$|^\/\//.test(text) || (lineStart && !text.trim());
   });
-  return pieces;
+  return pieces.map((piece, i) => (piece.escaped ? { ...piece, text: escapeEnds(piece.text, pieces[i - 1]?.text, pieces[i + 1]?.text) } : piece));
+}
+
+/** The marks `node` is printed with: only text can be raw text, atoms keep their own source. */
+function formatting(grammar: TypstConversions, node: Node): Mark[] {
+  if (endsCode(node)) return [];
+  return node.marks.filter((mark) => {
+    const spec = grammar.mark(mark.type.name);
+    return spec !== undefined && (node.isText || !spec.typst.raw);
+  });
+}
+
+/** Escaped `text` with its first or last character escaped where it would start other syntax with its neighbour: `/` before a comment, `-` beside a dash. */
+function escapeEnds(text: string, before = '', after = ''): string {
+  const start = text.startsWith('-') && before.endsWith('-') ? `\\${text}` : text;
+  const isJoined = /[-./]$/.test(start) && after.startsWith(start.at(-1)!) && start.at(-2) !== '\\';
+  return isJoined ? `${start.slice(0, -1)}\\${start.at(-1)}` : start;
+}
+
+/** The `;` ending the code before it (`#f(x); text`): it must stay right after it, whatever formatting starts there. */
+function endsCode(node: Node): boolean {
+  return node.type.name === 'rawInline' && node.attrs.src === ';';
 }
 
 interface Piece {
@@ -285,25 +319,31 @@ function originalSource(node: Node): string | null {
   return original && original.attrs.text === node.text ? original.attrs.src : null;
 }
 
-/** The source an inline atom prints: its spec's, else its `src` (code without `#` in markup form). */
-function atomSource(grammar: TypstConversions, atom: Node): string {
+/** The source an inline atom of `block` prints: its spec's, else its `src` (code without `#` in markup form). */
+function atomSource(grammar: TypstConversions, atom: Node, block: Node): string {
   const own = grammar.node(atom.type)?.typst?.atomToTypst;
   if (own) return own(atom);
-  return atom.attrs.code ? markupSource(atom.attrs.src) : atom.attrs.src;
+  if (atom.attrs.code) return markupSource(atom.attrs.src);
+  const oneLine = atom.type.name !== 'rawInline' && grammar.node(block.type)?.typst?.oneLine;
+  return oneLine ? atom.attrs.src.replace(/\s*\n\s*/g, ' ') : atom.attrs.src;
 }
 
 /** Escapes text so Typst reads it back as exactly this text. */
 export function escapeMarkup(text: string, lineStart: boolean): string {
   const escaped = text.replace(INLINE_HAZARD, (c) => `\\${c}`);
-  if (!lineStart) return escaped;
-  return escaped.replace(LINE_START_MARKER, '\\$1').replace(ENUM_NUMBER, '$1\\.');
+  return lineStart ? escapeLineStart(escaped) : escaped;
+}
+
+/** Escapes what only counts as markup at the start of a line. */
+function escapeLineStart(text: string): string {
+  return text.replace(LINE_START_MARKER, '$1\\$2').replace(ENUM_NUMBER, '$1\\.');
 }
 
 /** Characters that would start markup anywhere: `*`, `#`, shorthands (`--`, `...`), comments (`//`), … */
 const INLINE_HAZARD = /[\\*_#$@<[\]`~]|-(?=[-?\d])|\.(?=\.\.)|\/(?=[/*])/g;
 /** Heading, list, enum and term markers, which only count at the start of a line. */
-const LINE_START_MARKER = /^(=+|[-+/])(?=\s|$)/;
-const ENUM_NUMBER = /^(\d+)\.(?=\s|$)/;
+const LINE_START_MARKER = /^(\s*)(=+|[-+/])(?=\s|$)/;
+const ENUM_NUMBER = /^(\s*\d+)\.(?=\s|$)/;
 
 /**
  * The marks of `pieces[index]` not open yet, with the last piece they span;
@@ -334,15 +374,14 @@ function spanEnd(pieces: Piece[], start: number, mark: Mark): number {
   return end;
 }
 
-/** Text right after `]` would continue a function call if it starts with `(` or `.field`; escapes that. */
-function guardCall(printedSoFar: string, text: string, escaped: boolean): string {
-  return escaped && printedSoFar.endsWith(']') && /^(\(|\.\w)/.test(text) ? `\\${text}` : text;
-}
-
-/** `text` as the node printed before it needs it escaped (its spec's `escapeAfter`), if any. */
-function escapeAfter(grammar: TypstConversions, previous: Node | undefined, text: string): string {
-  if (!previous) return text;
-  return grammar.node(previous.type)?.typst?.escapeAfter?.(previous, text) ?? text;
+/**
+ * Escaped `text` with more escapes where what is printed before it (`before`, of the node `previous`) would take it in: a
+ * content block's `[` (its start is a line's start), a call's `]`, or the node, as its spec's `escapeAfter` says.
+ */
+function guarded(grammar: TypstConversions, before: string, previous: Node | undefined, text: string): string {
+  if (before.endsWith('[')) return escapeLineStart(text);
+  const guardedText = before.endsWith(']') ? escapeAfterSyntax('#[]', text) : text;
+  return (previous && grammar.node(previous.type)?.typst?.escapeAfter?.(previous, guardedText)) ?? guardedText;
 }
 
 /**

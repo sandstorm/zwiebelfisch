@@ -60,7 +60,8 @@ export function codeBlockDelimiters(text: string, lang: string | null, fence: nu
  */
 export function inlineCodeDelimiters(text: string, lang: string | null, fence: number): { open: string; close: string } {
   const tag = codeLanguage(lang ?? '');
-  if (fence < 3 && !tag && !text.includes('`')) return { open: '`', close: '`' };
+  const isBlank = !text.trim(); // a fence would trim all of it
+  if (isBlank || (fence < 3 && !tag && !text.includes('`'))) return { open: '`', close: '`' };
   const ticks = '`'.repeat(Math.max(3, fence, longestBacktickRun(text) + 1));
   return { open: `${ticks}${tag} `, close: `${text.endsWith('`') ? ' ' : ''}${ticks}` };
 }

@@ -99,6 +99,7 @@ doc
 - *Raw boxes:* as fallback, typst is shown as code in a box (`rawBlock`, `rawInline`).
 
 - *Printing:* an unchanged node prints its `src`; an edited or new one calls `toTypst`. This ensures that an edit changes only the source of what it touched.
+- *Reading back:* what an edited node prints must read back as the same node, else the Visual editor shows something else after the next change from outside. The printer escapes text that would become markup, and puts a line break or blank line between blocks that would become one.
 - *Position map:* `sourceToPos` and `posToSource` are the only conversion between `SourceOffset`s and ProseMirror positions, built while printing.
 
 == Typing in the Visual editor <architecture-data-model-typing>

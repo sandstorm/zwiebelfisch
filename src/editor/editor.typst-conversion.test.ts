@@ -5,44 +5,8 @@ import { describe, expect, it } from 'vitest';
 import type { Node } from '@tiptap/pm/model';
 import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { posToSource, serializeToTypst, sourceToPos, applyTypstChanges, typstChanges } from '../hosts/visual-editor/typst-conversion/typst-conversion';
-import { after, builtins, edit, expectPreciseMap, parseTypst, schema, schemaOf } from '../testing/testing';
+import { after, builtins, edit, expectPreciseMap, FIXTURES, parseTypst, schema, schemaOf } from '../testing/testing';
 import { SourceOffset, type TextChange } from '../core/typst-document/typst-document';
-
-
-const FIXTURES: Record<string, string> = {
-  empty: '',
-  plain: 'Hello world',
-  trailingNewline: 'Hello world\n',
-  leadingBlankLines: '\n\nHello',
-  paragraphs: 'First paragraph\ncontinues here.\n\n\nSecond   paragraph.\n',
-  marks: 'Sales were _good_ and *very \\* nice*, `code` and $x^2$.',
-  headings: '= Title <intro>\n\n== Sub *bold*\n\nText\n',
-  setRules: '#set page(margin: 2cm)\n#set text(lang: "de")\n\n= Report\n',
-  lists: '- one\n- two\n  - nested\n+ first\n+ second\n\n1. explicit\n',
-  breaks: 'Line one \\\nline two -- dash...\n',
-  codeAndMath: '#let x = 1\n\n$ a + b $\n\n#figure(image("a.png"), caption: [Hi])\n\n```rust\nfn main() {}\n```\n',
-  comments: '// a comment\nText /* inline */ more\n',
-  unicode: 'Größe 😀 naïve\n',
-  broken: '#set page(\n\n*unclosed\n',
-  underline: 'An #underline[under *lined*] word, *#underline[x]*, #underline(stroke: red)[kept] #underline()[y] #underline[]\n',
-  strike: 'A #strike[struck *out*] word, _#strike[x]_, #strike(stroke: 2pt)[kept] #strike()[y] #strike[]\n',
-  highlight: 'A #highlight[marked _up_] word, #highlight(fill: blue)[kept] #highlight[#strike[both]] #highlight[a\n\nb]\n',
-  links: 'See #link("https://typst.app")[the *site*] or https://typst.app/docs.\n#link("x")[] #link(url)[a]\n',
-  images: '#image("img/logo.png", width: 50%)\n\nText #image("i.png") inline\n',
-  tables: '#table(\n  columns: 2,\n  stroke: none,\n  [a], [*b* c],\n  [], [- x\n  - y],\n)\n\n#table(columns: 1, [one\n\ntwo])\n',
-  rawTables: '#table(columns: (1fr, 1fr), [a], [b])\n\n#table(columns: 2, [a], [b], [c])\n\n#table(columns: 1, table.header[H], [a])\n',
-  code: 'Use `x` and ``` `y` ``` or ```js a``` *`b`*.\n\n```rust\nfn main() {}\n```\n\n````\na```b\n````\n\n```\n```\n\n`a\nb` ``\n',
-  outline: '#outline()\n\n#outline(title: [Contents], depth: 2)\n\nText #outline() inline\n',
-  figures:
-    '#figure(image("x.png", width: 50%), caption: [Some *caption*]) <fig:x>\n\n' +
-    '#figure(\n  image("a.png", height: 2cm, fit: "contain", alt: "A"),\n  placement: top,\n' +
-    '  caption: [ With #link("https://a.org")[a link] and `code` ],\n  kind: image,\n)\n<fig:y>\n\n' +
-    '#figure(image("b.png"))\n\n#figure(image("c.png"), caption: [])<c>\n\n' +
-    '#table(columns: 1, [#figure(image("t.png"), caption: [In a cell])])\n',
-  rawFigures:
-    '#figure([text], caption: [x])\n\n#figure(image("a.png"), caption: [a\n\nb])\n\n' +
-    '#figure(table(columns: 1, [a], table.hline()))\n\n#figure(image(p), caption: [x])\n\n#figure(image("a.png")) <a> <b>\n',
-};
 
 describe('Typst ↔ ProseMirror conversion', () => {
   describe('round-trips every fixture byte for byte', () => {
@@ -65,12 +29,12 @@ describe('Typst ↔ ProseMirror conversion', () => {
   });
 
   it('keeps unmodelled code as raw blocks and raw inlines', () => {
-    const doc = parseTypst('#set page(margin: 2cm)\n\nA #emph[func] call.');
+    const doc = parseTypst('#set page(margin: 2cm)\n\nA #text[func] call.');
     expect(doc.child(0).type.name).toBe('rawBlock');
     expect(doc.child(0).attrs.src).toBe('#set page(margin: 2cm)');
     const inline = doc.child(1).child(1);
     expect(inline.type.name).toBe('rawInline');
-    expect(inline.attrs.src).toBe('#emph[func]');
+    expect(inline.attrs.src).toBe('#text[func]');
   });
 
   it('parses consecutive list items into one list', () => {
@@ -122,6 +86,67 @@ describe('Typst ↔ ProseMirror conversion', () => {
       }
     });
 
+    describe('prints what reads back the same (found by editor.typst-conversion-random.test.ts)', () => {
+      const typed = (source: string, text: string, behind: string) => serializeToTypst(edit(parseTypst(source), (s) => s.tr.insertText(text, after(s.doc, behind))));
+      const marked = (source: string, name: string, text: string, length = text.length) =>
+        serializeToTypst(edit(parseTypst(source), (s) => s.tr.addMark(after(s.doc, text) - text.length, after(s.doc, text) - text.length + length, schema.marks[name].create())));
+      /** `source` without the document range from after `from` up to `to`. */
+      const joined = (source: string, from: string, to: string) =>
+        serializeToTypst(edit(parseTypst(source), (s) => s.tr.delete(after(s.doc, from), after(s.doc, to) - to.length)));
+
+      it('formatting written as a call is that formatting', () => {
+        const [paragraph] = parseTypst('un#emph[believ]able #strong[x]\n').children;
+        expect(paragraph.textContent).toBe('unbelievable x');
+        expect(paragraph.child(1).marks[0].type.name).toBe('italic');
+        expect(paragraph.child(3).marks[0].type.name).toBe('bold');
+      });
+
+      it('paragraphs split before a list, and in an item, have a blank line between them', () => {
+        const split = (source: string, behind: string) => serializeToTypst(edit(parseTypst(source), (s) => s.tr.split(after(s.doc, behind))));
+        expect(split('one two\n- item\n', 'one')).toBe('one\n\n two\n- item\n');
+        expect(split('- one two\n', 'one')).toBe('- one\n\n   two\n');
+        expect(split('= One two <a>\n#set text(red)\n', 'One')).toBe('= One\n=  two <a>\n#set text(red)\n');
+      });
+
+      it('paragraphs whose list between them is deleted stay two', () => {
+        const doc = edit(parseTypst('one\n- item\ntwo\n'), (s) => s.tr.delete(s.doc.child(0).nodeSize, s.doc.child(0).nodeSize + s.doc.child(1).nodeSize));
+        expect(serializeToTypst(doc)).toBe('one\n\ntwo\n');
+      });
+
+      it('a heading joined with a paragraph of several lines stays one line', () => {
+        expect(joined('= Title\n\nfirst\nsecond\n', 'Title', 'first')).toBe('= Titlefirst second\n');
+      });
+
+      it('text after code or a reference is not part of it', () => {
+        expect(typed('See @fig:x here\n', 'x', 'See ')).toBe('See x@fig:x here\n');
+        expect(joined('See #name here\n', 'See ', 'here')).toBe('See here\n');
+        const inserted = (source: string, text: string) => serializeToTypst(edit(parseTypst(source), (s) => s.tr.insertText(text, after(s.doc, 'See ') + 1)));
+        expect(inserted('See #name here\n', 'x')).toBe('See #name\\x here\n');
+        expect(inserted('See @fig:x here\n', 'y')).toBe('See @fig:x\\y here\n');
+        expect(inserted('See #f(1) here\n', ';')).toBe('See #f(1)\\; here\n');
+      });
+
+      it('text after a line comment or a line break is not part of it', () => {
+        expect(joined('a // note\nb c\n', 'a ', 'c')).toBe('a c\n');
+        const doc = parseTypst('a // note\nb\n');
+        expect(serializeToTypst(edit(doc, (s) => s.tr.delete(after(s.doc, 'a ') + 1, after(s.doc, 'a ') + 2)))).toBe('a // note\nb\n');
+        const broken = parseTypst('a \\\nb\n');
+        expect(serializeToTypst(edit(broken, (s) => s.tr.delete(after(s.doc, 'a ') + 1, after(s.doc, 'a ') + 2)))).toBe('a \\ b\n');
+      });
+
+      it('no formatting makes a comment or a longer reference', () => {
+        expect(marked('either/or\n', 'bold', 'or')).toBe('either/#strong[or]\n');
+        expect(marked('see @fig:x\n', 'italic', 'see ', 5)).toBe('#emph[see @fig:x]\n');
+        expect(marked('a - b\n', 'bold', '- b')).toBe('a *- b*\n');
+        expect(marked('a- b\n', 'highlight', '- b')).toBe('a#highlight[\\- b]\n');
+      });
+
+      it('typed characters do not join a comment or dash beside them', () => {
+        expect(typed('a /* b */\n', '/', 'a ')).toBe('a \\//* b */\n');
+        expect(typed('a -- b\n', '-', 'a ')).toBe('a \\--- b\n');
+      });
+    });
+
     it('uses function syntax for marks inside words', () => {
       const doc = edit(parseTypst('abcdef\n'), (s) => s.tr.addMark(3, 5, schema.marks.italic.create()));
       expect(serializeToTypst(doc)).toBe('ab#emph[cd]ef\n');
@@ -164,10 +189,10 @@ describe('source offset <-> document position', () => {
   });
 
   it('maps an atom (raw inline, decoded escape) to the position before it', () => {
-    const source = 'A #emph[func] call and \\* star';
+    const source = 'A #text[func] call and \\* star';
     const doc = parseTypst(source);
     const raw = after(doc, 'A ');
-    expect(sourceToPos(doc, SourceOffset.of(source.indexOf('emph')))).toBe(raw);
+    expect(sourceToPos(doc, SourceOffset.of(source.indexOf('text')))).toBe(raw);
     expect(posToSource(doc, raw)).toBe(source.indexOf('#'));
     expect(posToSource(doc, raw + 1)).toBe(source.indexOf(' call'));
     expect(sourceToPos(doc, SourceOffset.of(source.indexOf('*')))).toBe(after(doc, 'call and '));
@@ -192,7 +217,7 @@ describe('source offset <-> document position', () => {
   });
 
   it('maps a range end back to just after the source of its last visible character', () => {
-    const source = 'An *important* #emph[x] point\n\n= Next';
+    const source = 'An *important* #text[x] point\n\n= Next';
     const doc = parseTypst(source);
     expect(posToSource(doc, after(doc, 'important'), -1)).toBe(source.indexOf('important') + 'important'.length);
     expect(posToSource(doc, after(doc, 'important') + 2, -1)).toBe(source.indexOf(' point'));
@@ -703,7 +728,7 @@ describe('inline code', () => {
 
   it('marking text as code prints it in backticks, unescaped', () => {
     expect(editInline('Hello \\*x\\* \\#y\n', (s) => s.tr.addMark(1, s.doc.child(0).content.size + 1, codeMark()))).toBe('`Hello *x* #y`\n');
-    expect(editInline('A #emph[b] c\n', (s) => s.tr.addMark(1, s.doc.child(0).content.size + 1, codeMark()))).toBe('`A `#emph[b]` c`\n');
+    expect(editInline('A #text[b] c\n', (s) => s.tr.addMark(1, s.doc.child(0).content.size + 1, codeMark()))).toBe('`A `#text[b]` c`\n');
   });
 
   it('uses a longer fence for code containing backticks', () => {

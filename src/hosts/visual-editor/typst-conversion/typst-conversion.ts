@@ -121,6 +121,8 @@ export interface TypstNodeConversion {
   atomToTypst?(node: Node): string;
   /** Text written right after this inline atom, escaped where it would continue the atom's syntax (`@intro\s`). */
   escapeAfter?(node: Node, text: string): string;
+  /** Its source is one line (a heading's): line breaks in its content are written as spaces. */
+  readonly oneLine?: boolean;
   /** A label may follow it (`<intro>`): it gets the `label` attribute, written after it. */
   readonly labelled?: boolean;
   /**
@@ -194,7 +196,7 @@ export interface TypstSerializeState {
   inline(block: Node, start: number): void;
   /**
    * An item at `pos` (a list item): `prefix` (its marker), its first child, further children on following lines;
-   * lines after the first are indented by `indent` (default: two spaces).
+   * lines after the first are indented by `indent` (default: two spaces more than the item's line).
    */
   item(item: Node, pos: number, prefix: string, indent?: string): void;
 }

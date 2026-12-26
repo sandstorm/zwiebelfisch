@@ -18,15 +18,3 @@ export function labelName(input: string): string | null {
   const name = input.trim().replace(/\s+/g, '-').replace(new RegExp(`(?!${LABEL_CHAR}).`, 'gu'), '').replace(/[.:]+$/, '');
   return name || null;
 }
-
-/**
- * Text printed right after a reference without supplement must not extend
- * its name (`@intro` + `s` would read `@intros`): a backslash escapes the
- * first character.
- */
-export function guardAfterReference(supplement: string | null, text: string): string {
-  return supplement === null && CONTINUES_REFERENCE.test(text) ? `\\${text}` : text;
-}
-
-/** Characters Typst reads as part of a reference's name; `.` and `:` only when more name characters follow. */
-const CONTINUES_REFERENCE = /^(?:[\p{L}\p{N}_-]|[.:][\p{L}\p{N}_-])/u;

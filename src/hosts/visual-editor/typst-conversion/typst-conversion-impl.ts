@@ -8,7 +8,7 @@ import { UndoRedo } from '@tiptap/extensions';
 import { Disposable } from '../../../core/disposable/disposable';
 import { perf } from '../../../core/perf/perf';
 import { minimalChange, SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import type { TypstSource as Source } from '../../../core/typst-syntax/typst-syntax';
+import { escapeAfterSyntax, markupSource, type TypstSource as Source } from '../../../core/typst-syntax/typst-syntax';
 import { TypstConversions } from './typst-conversions';
 import { parseDocument } from './parser';
 import { escapeMarkup, printed, type Span } from './serializer';
@@ -189,7 +189,7 @@ export function typstChanges(tr: Transaction, source: string = serializeToTypst(
 const BASE_NODES: readonly DocumentNodeSpec[] = [
   { name: 'paragraph', typst: { labelled: true } },
   { name: 'rawBlock', typst: { labelled: true } },
-  { name: 'rawInline' },
+  { name: 'rawInline', typst: { escapeAfter: (raw, text) => escapeAfterSyntax(raw.attrs.code ? markupSource(raw.attrs.src) : raw.attrs.src, text) } },
 ];
 
 /** The first index whose span satisfies `test`, which is monotonic over the spans; `spans.length` if none. */
@@ -242,6 +242,7 @@ function markUnchanged(unchanged: UnchangedNodes, node: Node, target: Node): voi
   unchanged.carryOver(target, node);
   if (node.childCount !== target.childCount) return;
   node.forEach((child, _offset, index) => markUnchanged(unchanged, child, target.child(index)));
+  unchanged.addNeighbours(node.children);
 }
 
 /** Offsets that cut the old (`before`) and the new text (`after`) at the same place. */

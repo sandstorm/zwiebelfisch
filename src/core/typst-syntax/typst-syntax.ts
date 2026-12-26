@@ -385,3 +385,25 @@ function itemParts(item: SyntaxNode): { path: SyntaxNode; binding: SyntaxNode } 
   const binding = item.getChildren('Ident').at(-1);
   return path && binding ? { path, binding } : null;
 }
+
+/**
+ * Markup `text` to be written right after `syntax` (`#name`, `#f(x)`, `@intro`), its first character escaped if Typst
+ * would read it as part of `syntax`: `@intro` + `s` as `@intros`, `#f(x)` + `.y` as a field, and a `;` as the end of the code.
+ */
+export function escapeAfterSyntax(syntax: string, text: string): string {
+  return continuation(syntax)?.test(text) ? `\\${text}` : text;
+}
+
+/** What Typst would read as part of `syntax` right after it; null: nothing. */
+function continuation(syntax: string): RegExp | null {
+  if (syntax.startsWith('@')) return syntax.endsWith(']') ? null : CONTINUES_NAME;
+  if (!syntax.startsWith('#')) return null;
+  return /[)\]}"]$/.test(syntax) ? CONTINUES_CALL : CONTINUES_CODE;
+}
+
+/** More of a reference's name; `.` and `:` only when more name characters follow. */
+const CONTINUES_NAME = /^(?:[\p{L}\p{N}_-]|[.:][\p{L}\p{N}_-])/u;
+/** More of a closed expression: arguments, a field, the `;` ending the code. */
+const CONTINUES_CALL = /^(?:[(;]|\.[\p{L}\p{N}_])/u;
+/** The same of an identifier or a number, or more of its characters. */
+const CONTINUES_CODE = /^(?:[\p{L}\p{N}_(;-]|\.[\p{L}\p{N}_])/u;

@@ -40,6 +40,7 @@ export const HEADING: TypstNodeSpec = {
       state.hidden(`${'='.repeat(heading.attrs.level)} `);
       state.textblock(heading, pos);
     },
+    oneLine: true,
     labelled: true,
   },
   view: { keepsDom: true },

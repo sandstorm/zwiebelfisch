@@ -61,6 +61,11 @@ export class TypstConversions {
     return this.nodes.get(type.name);
   }
 
+  /** Whether nodes of `type` are blocks of their own even without blank lines around them (see `standsAlone` in `TypstParseRules`). */
+  standsAlone(type: NodeType): boolean {
+    return Object.values(this.node(type)?.typst?.parseTypst?.syntaxNodes ?? {}).some((rule) => rule.standsAlone);
+  }
+
   mark(name: string): TypstMarkSpec | undefined {
     return this.marks.get(name);
   }

@@ -230,6 +230,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
       const last = items.at(-1)!;
       items[items.length - 1] = last.type.create({ ...last.attrs, sep: null }, last.content);
       this.grammar.unchanged.carryOver(last, items.at(-1)!);
+      this.grammar.unchanged.addNeighbours(items);
       result.push(this.schema.nodes[containerOf(items[0])!].create({ sep: last.attrs.sep }, items));
       items = [];
     };
@@ -240,6 +241,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
       else items.push(block);
     }
     flush();
+    this.grammar.unchanged.addNeighbours(result);
     return result;
   }
 

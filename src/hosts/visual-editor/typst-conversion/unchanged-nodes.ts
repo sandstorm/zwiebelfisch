@@ -12,6 +12,7 @@ import type { Node } from '@tiptap/pm/model';
  */
 export class UnchangedNodes {
   private readonly layouts = new WeakMap<Node, InlineLayout | null>();
+  private readonly next = new WeakMap<Node, Node>();
 
   /** Adds `node`, just parsed; a textblock with its `layout`. */
   add(node: Node, layout: InlineLayout | null = null): void {
@@ -25,6 +26,16 @@ export class UnchangedNodes {
   /** The layout of `node`, a textblock unchanged since parsed; null for any other node. */
   get(node: Node): InlineLayout | null {
     return this.layouts.get(node) ?? null;
+  }
+
+  /** Remembers that `blocks`, just parsed, follow each other: the `sep` of each is the source between it and the next. */
+  addNeighbours(blocks: readonly Node[]): void {
+    blocks.slice(1).forEach((block, index) => this.next.set(blocks[index], block));
+  }
+
+  /** Whether `next` followed `block` when they were parsed. */
+  areNeighbours(block: Node, next: Node): boolean {
+    return this.next.get(block) === next;
   }
 
   /** Adds `copy`, a node equal to `original`, if `original` is unchanged since parsed. */

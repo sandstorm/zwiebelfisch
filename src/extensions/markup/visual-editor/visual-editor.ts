@@ -53,7 +53,7 @@ const TypstBold = typedAs(Bold, STRONG_INPUT, STRONG_PASTE);
 export const BOLD: TypstMarkSpec = {
   name: 'bold',
   tiptap: TypstBold,
-  typst: { parseTypst: { syntaxNodes: { Strong: { inline: delimited('bold') } } }, toTypst: (_mark, around) => delimitedSyntax('*', 'strong', around) },
+  typst: { parseTypst: { syntaxNodes: { Strong: { inline: delimited('bold') } }, calls: { strong: { inline: plainCall('strong', 'bold') } } }, toTypst: (_mark, around) => delimitedSyntax('*', 'strong', around) },
 };
 
 const TypstItalic = typedAs(Italic, EMPH_INPUT, EMPH_PASTE);
@@ -61,7 +61,7 @@ const TypstItalic = typedAs(Italic, EMPH_INPUT, EMPH_PASTE);
 export const ITALIC: TypstMarkSpec = {
   name: 'italic',
   tiptap: TypstItalic,
-  typst: { parseTypst: { syntaxNodes: { Emph: { inline: delimited('italic') } } }, toTypst: (_mark, around) => delimitedSyntax('_', 'emph', around) },
+  typst: { parseTypst: { syntaxNodes: { Emph: { inline: delimited('italic') } }, calls: { emph: { inline: plainCall('emph', 'italic') } } }, toTypst: (_mark, around) => delimitedSyntax('_', 'emph', around) },
 };
 
 /** `*…*` / `_…_` with both delimiters present: its content with the mark; null (raw) for unclosed ones. */
@@ -74,12 +74,30 @@ function delimited(markName: string) {
   };
 }
 
-/** `*x*`, or `#strong[x]` where a delimiter would touch a word character or the span starts or ends with a space. */
-function delimitedSyntax(delimiter: string, func: string, { before, after, first, last }: Around): { open: string; close: string } {
-  const needsFunction = (before !== undefined && WORD.test(before)) || (after !== undefined && WORD.test(after)) || /^\s/.test(first) || /\s$/.test(last);
-  return needsFunction ? { open: `#${func}[`, close: ']' } : { open: delimiter, close: delimiter };
+/** `#func[..]` with only a content block, of one paragraph: its content with the mark; null (raw) for any other call of `func`. */
+function plainCall(func: string, markName: string) {
+  return (p: TypstParseContext, call: SyntaxNode, marks: readonly Mark[]): PlacedNode[] | null => {
+    const blocks = trailingContent(call);
+    if (blocks?.length !== 1 || p.source.slice(call.from, blocks[0].from) !== func) return null;
+    const content = children(blocks[0].getChild('Markup')!);
+    if (content.length === 0 || !p.isOneParagraph(content)) return null;
+    return p.inline(content, p.schema.marks[markName].create().addToSet(marks));
+  };
 }
 
+/**
+ * `*x*`, or `#strong[x]` where a delimiter would touch a word character, the span starts or ends with a space, or the
+ * delimiter would become other syntax: `/*` a comment, `@intro_` a longer reference.
+ */
+function delimitedSyntax(delimiter: string, func: string, around: Around): { open: string; close: string } {
+  const { before = '', after = '', first, last } = around;
+  const touchesWord = WORD.test(before) || WORD.test(after) || /^\s/.test(first) || /\s$/.test(last);
+  const becomesOther = delimiter === '*' ? [before, after, first[0], last.at(-1)].includes('/') : OPEN_NAME.test(last);
+  return touchesWord || becomesOther ? { open: `#${func}[`, close: ']' } : { open: delimiter, close: delimiter };
+}
+
+/** A reference or code a `_` right after it would continue (`@intro`, `#name`). */
+const OPEN_NAME = /^[@#].*[^\])}"]$/;
 const WORD = /[\p{L}\p{N}_]/u;
 
 /**
@@ -105,14 +123,7 @@ export const HIGHLIGHT: TypstMarkSpec = plainCallMark('highlight', Highlight);
 
 /** The mark `name`, read from and written as `#name[..]` with only a content block. */
 function plainCallMark(name: string, tiptap: AnyExtension): TypstMarkSpec {
-  const parse = (p: TypstParseContext, call: SyntaxNode, marks: readonly Mark[]): PlacedNode[] | null => {
-    const blocks = trailingContent(call);
-    if (blocks?.length !== 1 || p.source.slice(call.from, blocks[0].from) !== name) return null;
-    const content = children(blocks[0].getChild('Markup')!);
-    if (content.length === 0 || !p.isOneParagraph(content)) return null;
-    return p.inline(content, p.schema.marks[name].create().addToSet(marks));
-  };
-  return { name, tiptap, typst: { parseTypst: { calls: { [name]: { inline: parse } } }, toTypst: () => ({ open: `#${name}[`, close: ']' }) } };
+  return { name, tiptap, typst: { parseTypst: { calls: { [name]: { inline: plainCall(name, name) } } }, toTypst: () => ({ open: `#${name}[`, close: ']' }) } };
 }
 
 // -------------------------------------------------------------------- links

@@ -2,7 +2,8 @@
 import { Extension } from '@tiptap/core';
 import { Disposable } from '../../../core/disposable/disposable';
 import type { TypstDocument } from '../../../core/typst-document/typst-document';
-import { guardAfterReference, referenceSyntax } from '../model/reference-syntax';
+import { escapeAfterSyntax } from '../../../core/typst-syntax/typst-syntax';
+import { referenceSyntax } from '../model/reference-syntax';
 import type { ProjectLabels } from '../model/label-index';
 import { svg, type CompletionItem, type CompletionItemProvider, type TypstNodeSpec, type VisualEditorContributions, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
 import type { MenuItem } from '../../../hosts/commands/commands';
@@ -74,7 +75,7 @@ const REFERENCE: TypstNodeSpec = {
       },
     },
     atomToTypst: (node) => referenceSyntax(node.attrs.target, node.attrs.supplement),
-    escapeAfter: (reference, text) => guardAfterReference(reference.attrs.supplement, text),
+    escapeAfter: (reference, text) => escapeAfterSyntax(referenceSyntax(reference.attrs.target, reference.attrs.supplement), text),
   },
 };
 

@@ -427,3 +427,39 @@ export function expectPreciseMap(doc: Node): void {
     previous = offset;
   }
 }
+
+/** Small Typst texts, one per construct the built-in extensions show in the Visual editor, by name. For tests of the conversion. */
+export const FIXTURES: Record<string, string> = {
+  empty: '',
+  plain: 'Hello world',
+  trailingNewline: 'Hello world\n',
+  leadingBlankLines: '\n\nHello',
+  paragraphs: 'First paragraph\ncontinues here.\n\n\nSecond   paragraph.\n',
+  marks: 'Sales were _good_ and *very \\* nice*, `code` and $x^2$.',
+  headings: '= Title <intro>\n\n== Sub *bold*\n\nText\n',
+  setRules: '#set page(margin: 2cm)\n#set text(lang: "de")\n\n= Report\n',
+  lists: '- one\n- two\n  - nested\n+ first\n+ second\n\n1. explicit\n',
+  breaks: 'Line one \\\nline two -- dash...\n',
+  codeAndMath: '#let x = 1\n\n$ a + b $\n\n#figure(image("a.png"), caption: [Hi])\n\n```rust\nfn main() {}\n```\n',
+  comments: '// a comment\nText /* inline */ more\n',
+  unicode: 'Größe 😀 naïve\n',
+  broken: '#set page(\n\n*unclosed\n',
+  underline: 'An #underline[under *lined*] word, *#underline[x]*, #underline(stroke: red)[kept] #underline()[y] #underline[]\n',
+  strike: 'A #strike[struck *out*] word, _#strike[x]_, #strike(stroke: 2pt)[kept] #strike()[y] #strike[]\n',
+  highlight: 'A #highlight[marked _up_] word, #highlight(fill: blue)[kept] #highlight[#strike[both]] #highlight[a\n\nb]\n',
+  links: 'See #link("https://typst.app")[the *site*] or https://typst.app/docs.\n#link("x")[] #link(url)[a]\n',
+  images: '#image("img/logo.png", width: 50%)\n\nText #image("i.png") inline\n',
+  tables: '#table(\n  columns: 2,\n  stroke: none,\n  [a], [*b* c],\n  [], [- x\n  - y],\n)\n\n#table(columns: 1, [one\n\ntwo])\n',
+  rawTables: '#table(columns: (1fr, 1fr), [a], [b])\n\n#table(columns: 2, [a], [b], [c])\n\n#table(columns: 1, table.header[H], [a])\n',
+  code: 'Use `x` and ``` `y` ``` or ```js a``` *`b`*.\n\n```rust\nfn main() {}\n```\n\n````\na```b\n````\n\n```\n```\n\n`a\nb` ``\n',
+  outline: '#outline()\n\n#outline(title: [Contents], depth: 2)\n\nText #outline() inline\n',
+  figures:
+    '#figure(image("x.png", width: 50%), caption: [Some *caption*]) <fig:x>\n\n' +
+    '#figure(\n  image("a.png", height: 2cm, fit: "contain", alt: "A"),\n  placement: top,\n' +
+    '  caption: [ With #link("https://a.org")[a link] and `code` ],\n  kind: image,\n)\n<fig:y>\n\n' +
+    '#figure(image("b.png"))\n\n#figure(image("c.png"), caption: [])<c>\n\n' +
+    '#table(columns: 1, [#figure(image("t.png"), caption: [In a cell])])\n',
+  rawFigures:
+    '#figure([text], caption: [x])\n\n#figure(image("a.png"), caption: [a\n\nb])\n\n' +
+    '#figure(table(columns: 1, [a], table.hline()))\n\n#figure(image(p), caption: [x])\n\n#figure(image("a.png")) <a> <b>\n',
+};
