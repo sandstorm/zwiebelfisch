@@ -55,6 +55,7 @@ export class MeasurementLog {
     const spans = byStart.filter(isSpan);
     const parts = new Map<number, Measurement[]>(keys.map(({ id }) => [id, []]));
     for (const part of byStart.filter(isPart)) parts.get(part.parent)?.push(part);
+    const waits = new Waits(byStart);
     const nested = new Map<number, number>();
     for (const { parent, duration } of spans) nested.set(parent, (nested.get(parent) ?? 0) + duration);
     let next = 0;
@@ -63,7 +64,7 @@ export class MeasurementLog {
       while (next < spans.length && spans[next].start < key.start) next++;
       const first = next;
       while (next < spans.length && spans[next].start < end) next++;
-      return { name: key.name, start: key.start, duration: key.duration, parts: parts.get(key.id)!, work: workOf(spans.slice(first, next), nested) };
+      return { name: key.name, start: key.start, duration: key.duration, parts: parts.get(key.id)!, waitedFor: waits.of(key, parts.get(key.id)!), work: workOf(spans.slice(first, next), nested) };
     });
   }
 }
@@ -74,6 +75,17 @@ export function averageWork(keystrokes: readonly Keystroke[]): Work[] {
   for (const { work } of keystrokes) for (const each of work) addWork(sums, each);
   const count = keystrokes.length;
   return sorted([...sums.values()].map(({ name, own, total, calls }) => ({ name, own: own / count, total: total / count, calls: calls / count })));
+}
+
+/** What `keystrokes` waited for by name: the ms per keystroke of all, and how many waited for it; the most time first. */
+export function averageWait(keystrokes: readonly Keystroke[]): (Blocker & { readonly keys: number })[] {
+  const sums = new Map<MeasurementName, { duration: number; keys: number }>();
+  for (const { name, duration } of keystrokes.flatMap(({ waitedFor }) => waitedFor)) {
+    const sum = sums.get(name);
+    sums.set(name, { duration: duration + (sum?.duration ?? 0), keys: 1 + (sum?.keys ?? 0) });
+  }
+  const average = [...sums].map(([name, { duration, keys }]) => ({ name, duration: duration / keystrokes.length, keys }));
+  return average.sort((a, b) => b.duration - a.duration);
 }
 
 /** Count, sum and distribution of `durations` (at least one). */
@@ -107,7 +119,15 @@ export interface Keystroke {
   readonly duration: number;
   /** What the time went by with, in order: waiting, handled, waiting for the frame, painted (`key.…`). */
   readonly parts: readonly Measurement[];
+  /** What kept the page busy while the key waited (`key.wait`), the longest first. */
+  readonly waitedFor: readonly Blocker[];
   readonly work: readonly Work[];
+}
+
+/** What ran while a key waited, and how many ms of the wait it took. */
+export interface Blocker {
+  readonly name: MeasurementName;
+  readonly duration: number;
 }
 
 /** The spans of one name in a keystroke, in ms. */
@@ -135,6 +155,50 @@ export interface MeasurementContext {
 export interface Session {
   readonly contexts: readonly MeasurementContext[];
   readonly measurements: readonly Measurement[];
+}
+
+/** Finds what ran while keys waited, in measurements ordered by start. */
+class Waits {
+  readonly #blockers: readonly Measurement[];
+  readonly #longest: number;
+
+  constructor(byStart: readonly Measurement[]) {
+    this.#blockers = byStart.filter(blocks);
+    this.#longest = this.#blockers.reduce((longest, { duration }) => Math.max(longest, duration), 0);
+  }
+
+  /** `parts`: those of `key`. */
+  of(key: Measurement, parts: readonly Measurement[]): Blocker[] {
+    const wait = parts.find(({ name }) => name === 'key.wait');
+    if (!wait) return [];
+    const end = wait.start + wait.duration;
+    const sums = new Map<MeasurementName, number>();
+    // none that began earlier can reach into the wait
+    for (let index = this.#firstFrom(wait.start - this.#longest); this.#blockers[index]?.start < end; index++) {
+      const { name, start, duration, parent } = this.#blockers[index];
+      const during = Math.min(start + duration, end) - Math.max(start, wait.start);
+      if (during > 0 && parent !== key.id) sums.set(name, (sums.get(name) ?? 0) + during);
+    }
+    return [...sums].map(([name, duration]) => ({ name, duration })).sort((a, b) => b.duration - a.duration);
+  }
+
+  /** The index of the first blocker that starts at `time` or later. */
+  #firstFrom(time: number): number {
+    let low = 0;
+    let high = this.#blockers.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.#blockers[middle].start < time) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+}
+
+/** Whether it keeps the page from hearing a key: a span not inside another, or a frame being painted. */
+function blocks(measurement: Measurement): boolean {
+  const { name, parent } = measurement;
+  return name === 'preview.paint' || name === 'key.paint' || (parent === 0 && isSpan(measurement));
 }
 
 /** The work of `spans`, all of one keystroke, by name; `nested`: the time inside each span by its id. */
@@ -169,12 +233,12 @@ function isPart({ name }: Measurement): boolean {
   return name.startsWith('key.');
 }
 
-/** Whether it is work of the main thread: no wait, no other thread's. */
+/** Whether it is work of the page's code: no wait, not the browser's or another thread's. */
 function isSpan({ name }: Measurement): boolean {
-  return !/^(type|key)\./.test(name) && !ELSEWHERE.has(name);
+  return !/^(type|key|engine)\./.test(name) && !ELSEWHERE.has(name);
 }
 
-const ELSEWHERE: ReadonlySet<MeasurementName> = new Set<MeasurementName>(['frame.blocked', 'compile.roundtrip', 'compile.worker']);
+const ELSEWHERE: ReadonlySet<MeasurementName> = new Set<MeasurementName>(['frame.blocked', 'compile.roundtrip', 'compile.worker', 'preview.paint']);
 
 /** How many measurements are kept: some minutes of typing. */
 const KEPT = 50_000;

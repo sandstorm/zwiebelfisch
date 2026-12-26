@@ -101,7 +101,15 @@ export const MEASUREMENTS = {
   'compile.post': 'Handing the files to the engine worker',
   'compile.roundtrip': 'A compile, from handing it over to its answer',
   'compile.worker': 'A compile inside the worker',
+  'engine.files': 'Of a compile: the engine takes over the changed files',
+  'engine.typst': 'Of a compile: Typst evaluates and lays out the document',
+  'engine.svg': 'Of a compile: hashing the pages, drawing the changed ones as SVG',
+  'engine.evict': 'Of a compile: dropping memoized results not used any more',
+  'engine.json': "Of a compile: writing every page's SVG as JSON, copying it out of the wasm",
+  'engine.parse': 'Of a compile: reading that JSON in the worker',
+  'compile.receive': 'Copying an answer of the engine worker onto the page',
   'preview.render': "Showing a compile's pages",
+  'preview.paint': "The browser lays out and paints the first frame with a compile's pages",
 } as const;
 
 /** A measurement's name: of `MEASUREMENTS`, or a listener's (`listener.<owner>.<event>`). */
@@ -110,7 +118,7 @@ export type MeasurementName = keyof typeof MEASUREMENTS | `listener.${string}`;
 export interface Measurement {
   /** Unique on the page; not in order of start. */
   readonly id: number;
-  /** The span it ran in, or the key it is a part of; 0: none. */
+  /** The span it ran in, or the key or compile it is a part of; 0: none. */
   readonly parent: number;
   readonly name: MeasurementName;
   /** In ms, as `performance.now()`. */

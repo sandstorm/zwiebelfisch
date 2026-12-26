@@ -114,5 +114,5 @@ test('the performance tab measures typing once switched on: keys until their fra
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThan(5000);
   }
-  expect(measurements.some(({ name }) => name === 'compile.worker')).toBe(true);
+  for (const step of ['compile.worker', 'engine.typst', 'engine.svg', 'preview.paint']) expect(measurements.some(({ name }) => name === step)).toBe(true);
 });

@@ -1,7 +1,7 @@
 // Tests for measurements.ts: the work of a keystroke, averages, statistics.
 import { describe, expect, it } from 'vitest';
 import type { Measurement, MeasurementName } from '../../../core/perf/perf';
-import { averageWork, MeasurementLog, milliseconds, summary } from './measurements';
+import { averageWait, averageWork, MeasurementLog, milliseconds, summary } from './measurements';
 
 let id = 0;
 function measured(name: MeasurementName, start: number, duration: number, parent = 0): Measurement {
@@ -56,6 +56,23 @@ describe('MeasurementLog', () => {
     const keys = logOf(first, second, ...parts).keystrokes();
     expect(keys.map((key) => key.parts.map(({ name, duration }) => [name, duration]))).toEqual([[['key.wait', 1]], [['key.wait', 2], ['key.work', 3]]]);
     expect(keys.flatMap(({ work }) => work)).toEqual([]);
+  });
+
+  it('tells what ran while a key waited: spans, frames painted, also begun before it; not what is nested', () => {
+    const render = measured('preview.render', 95, 8);
+    const key = measured('type.visual', 100, 20);
+    const keys = logOf(
+      render,
+      measured('document.parse', 96, 6, render.id),
+      measured('preview.paint', 103, 5),
+      measured('compile.worker', 90, 100),
+      measured('pm.transaction', 110, 3),
+      key,
+      measured('key.wait', 100, 10, key.id),
+      measured('type.visual', 200, 5),
+    ).keystrokes();
+    expect(keys.map(({ waitedFor }) => waitedFor)).toEqual([[{ name: 'preview.paint', duration: 5 }, { name: 'preview.render', duration: 3 }], []]);
+    expect(averageWait(keys)).toEqual([{ name: 'preview.paint', duration: 2.5, keys: 1 }, { name: 'preview.render', duration: 1.5, keys: 1 }]);
   });
 
   it('sums up every name, the most time first, and forgets when cleared but for the context', () => {

@@ -44,8 +44,13 @@ async function handle({ engine, files, pages, htmlFiles, packages }: Session, re
   switch (request.type) {
     case 'compile': {
       const started = performance.now();
-      const result = await files.update(request.files, () => packages.compile(request.main));
-      return { id: request.id, type: 'compile', result: { ...result, pages: pages.encode(result.pages) }, memoryInUse: engine.memoryInUse, duration: performance.now() - started };
+      let updated = started;
+      const result = await files.update(request.files, () => {
+        updated = performance.now();
+        return packages.compile(request.main);
+      });
+      const encoded = { ...result, pages: pages.encode(result.pages) };
+      return { id: request.id, type: 'compile', result: encoded, memoryInUse: engine.memoryInUse, duration: performance.now() - started, filesDuration: updated - started };
     }
     case 'html': {
       const result = await files.update(request.files, () => packages.compileHtml(request.main));

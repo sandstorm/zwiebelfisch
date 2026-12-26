@@ -1,7 +1,7 @@
 import { DEFAULT_FONTS, ENGINE_WASM_URL } from './engine-assets';
 import type { FileContent } from '../../../core/project/project';
 import type { CompileResult, HtmlFile, HtmlResult, Page } from '../../../core/typst-engine/typst-engine';
-import { perf } from '../../../core/perf/perf';
+import { perf, type MeasurementName } from '../../../core/perf/perf';
 import { HashedReceiver } from './hashed';
 import type { EncodedFiles, EngineRequest, EngineResponse, Init, WorkerLoadEvent, WorkerProgress } from './protocol';
 
@@ -31,7 +31,7 @@ export class EngineWorker {
     const worker = new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
     this.worker = worker;
     this.sender = new FileSender();
-    worker.onmessage = (event: MessageEvent<EngineResponse | WorkerProgress>) => this.receive(event.data);
+    worker.onmessage = (event: MessageEvent<EngineResponse | WorkerProgress>) => this.receive(perf.span('compile.receive', () => event.data));
     // an error the worker's code did not catch, or a message that could not be copied: the worker is in no known state
     worker.onerror = (event) => {
       event.preventDefault();
@@ -51,7 +51,7 @@ export class EngineWorker {
     const started = performance.now();
     return new Promise((resolve) => {
       this.pending.set(id, (answer) => {
-        if (answer.type === 'compile') recordCompile(started, answer.duration);
+        if (answer.type === 'compile' && perf.enabled) recordCompile(started, answer);
         resolve(answer);
       });
       if (request.type === 'compile') perf.span('compile.post', () => worker.postMessage(message));
@@ -95,11 +95,25 @@ export class EngineWorker {
   }
 }
 
-/** A compile handed over at `started` was answered now; the worker spent `duration` ms on it, taken as its last (its clock is another). */
-function recordCompile(started: number, duration: number): void {
+/**
+ * A compile handed over at `started` was answered now. The worker's time and its steps are taken as the last before the
+ * answer, one after the other (the worker's clock is another).
+ */
+function recordCompile(started: number, { duration, filesDuration, result: { timings } }: Extract<EngineAnswer, { type: 'compile' }>): void {
   const now = performance.now();
-  perf.record('compile.roundtrip', started, now - started);
-  perf.record('compile.worker', now - duration, duration);
+  const roundtrip = perf.record('compile.roundtrip', started, now - started);
+  let start = now - duration;
+  const worker = perf.record('compile.worker', start, duration, roundtrip);
+  const step = (name: MeasurementName, took: number) => {
+    perf.record(name, start, took, worker);
+    start += took;
+  };
+  step('engine.files', filesDuration);
+  step('engine.typst', timings.typst);
+  step('engine.svg', timings.svg);
+  step('engine.evict', timings.evict);
+  step('engine.json', timings.json);
+  step('engine.parse', timings.parse);
 }
 
 export interface EngineWorkerListener {
@@ -119,7 +133,7 @@ type WithoutId<R> = R extends unknown ? Omit<R, 'id'> : never;
 /** An answer of the engine; a compile's with every page's SVG, an HTML compile's with every file's data. */
 export type EngineAnswer =
   | Exclude<EngineResponse, { type: 'compile' | 'html' }>
-  | { id: number; type: 'compile'; result: CompileResult; memoryInUse: number; duration: number }
+  | { id: number; type: 'compile'; result: CompileResult; memoryInUse: number; duration: number; filesDuration: number }
   | { id: number; type: 'html'; result: HtmlResult; memoryInUse: number };
 
 /** Main-thread side of a request's file map (`EncodedFiles`): remembers which bytes the worker already has. */

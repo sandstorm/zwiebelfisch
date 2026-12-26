@@ -11,6 +11,7 @@ import { PageList } from './pages/page-list';
 import { snippet } from './pages/snippet';
 import type { FileContent } from '../../core/project/project';
 import { EngineWorker } from './worker/worker';
+import { measureNextFrame } from '../next-frame/next-frame';
 import { LatestOnly } from './latest-only/latest-only';
 import { NO_MENUS, PreviewToolbar, type PreviewMenus } from './toolbar/toolbar';
 import type {
@@ -367,6 +368,7 @@ export class Preview implements PreviewContributions {
         this.list.render(pages);
         for (const layer of this.overlays) layer.redraw();
       });
+      this.measurePaint();
       this.scheduleViewChange();
       this.compiled = { files, pages };
       if (!quiet) this.rendered.fire();
@@ -374,6 +376,12 @@ export class Preview implements PreviewContributions {
     this.pages.classList.toggle('zwf-preview--stale', failed);
     // A newer update is waiting: these diagnostics describe outdated text.
     if (!quiet && !superseded()) this.diagnosed.fire(inProjectFiles(response.result.diagnostics));
+  }
+
+  /** The frame that shows the pages just rendered blocks typing as well. */
+  private measurePaint(): void {
+    const view = this.pages.ownerDocument.defaultView;
+    if (view && perf.enabled) measureNextFrame(view, (began, painted) => perf.record('preview.paint', began, painted - began));
   }
 
   /** Compiles HTML for `active`, with the view options for `html`, and has it show the files; its diagnostics are the preview's. */

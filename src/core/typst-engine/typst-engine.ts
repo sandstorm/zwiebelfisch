@@ -113,6 +113,21 @@ export interface CompileResult {
    * files. Add their files and compile again; `withPackages` does that.
    */
   missingPackages: string[];
+  timings: CompileTimings;
+}
+
+/** How long the steps of a compile took, in ms, in their order. */
+export interface CompileTimings {
+  /** Typst: evaluation and layout. */
+  readonly typst: number;
+  /** Hashing the pages and drawing the changed ones as SVG. */
+  readonly svg: number;
+  /** Dropping memoized results not used any more. */
+  readonly evict: number;
+  /** Writing the result (every page's SVG) as JSON and copying it out of the wasm. */
+  readonly json: number;
+  /** Reading that JSON. */
+  readonly parse: number;
 }
 
 /**
@@ -266,7 +281,15 @@ export async function createEngine(wasm: InitInput | Promise<InitInput>): Promis
     setSource: (path, text) => assertValidPath(call(() => engine.setSource(path, text)), path),
     setBinary: (path, data) => assertValidPath(call(() => engine.setBinary(path, data)), path),
     remove: (path) => call(() => engine.remove(path)),
-    compile: (main) => report<CompileResult>(call(() => engine.compile(main))),
+    compile: (main) => {
+      const started = performance.now();
+      const json = call(() => engine.compile(main));
+      const answered = performance.now();
+      const result = report<CompileReport>(json);
+      const { typst, svg, evict } = result.timings;
+      const timings = { typst, svg, evict, json: Math.max(0, answered - started - typst - svg - evict), parse: performance.now() - answered };
+      return { ...result, timings };
+    },
     exportPdf: (main) => {
       const { pdf, json } = call(() => consume(engine.exportPdf(main), (exported) => ({ pdf: exported.pdf() ?? null, json: exported.report() })));
       return { pdf, ...report<Omit<PdfResult, 'pdf'>>(json) };
@@ -334,6 +357,9 @@ function consume<T extends { free(): void }, R>(made: T, read: (made: T) => R): 
     made.free();
   }
 }
+
+/** The report of a compile: with the times the wasm can take itself. */
+type CompileReport = Omit<CompileResult, 'timings'> & { timings: Pick<CompileTimings, 'typst' | 'svg' | 'evict'> };
 
 /** The report of an HTML compile: its files without their data. */
 type HtmlReport = Omit<HtmlResult, 'files'> & { files: Omit<HtmlFile, 'data'>[] };

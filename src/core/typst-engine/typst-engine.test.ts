@@ -39,6 +39,17 @@ describe('TypstEngine', () => {
     engine = await engineWithFonts();
   });
 
+  it('tells how long the steps of a compile took', () => {
+    engine.setSource('/main.typ', '= Timed\n\n#lorem(500)');
+    const started = performance.now();
+    const { typst, svg, evict, json, parse } = engine.compile('/main.typ').timings;
+    const took = performance.now() - started;
+    expect(typst).toBeGreaterThan(0);
+    expect(svg).toBeGreaterThan(0);
+    for (const step of [evict, json, parse]) expect(step).toBeGreaterThanOrEqual(0);
+    expect(typst + svg + evict + json + parse).toBeLessThanOrEqual(took + 1);
+  });
+
   it.each(['Libertinus Serif', 'New Computer Modern', 'New Computer Modern Math', 'DejaVu Sans Mono'])(
     'renders text in the default font family %s',
     (family) => {

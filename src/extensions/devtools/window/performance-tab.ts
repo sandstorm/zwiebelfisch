@@ -1,6 +1,6 @@
 // The devtools' Performance tab. See DevtoolsPanel in devtools-panel.ts.
 import { MEASUREMENTS } from '../../../core/perf/perf';
-import { averageWork, milliseconds, summary, type Keystroke, type MeasurementLog, type Work } from '../model/measurements';
+import { averageWait, averageWork, milliseconds, summary, type Keystroke, type MeasurementLog, type Work } from '../model/measurements';
 import { element, type Tab } from './dom';
 
 /**
@@ -43,7 +43,7 @@ export class PerformanceTab implements Tab {
     this.#toggle.setAttribute('aria-pressed', String(enabled));
     const keystrokes = log.keystrokes();
     this.#note.textContent = note(enabled, log.size, keystrokes.length);
-    this.#results.replaceChildren(...(log.size === 0 ? [] : [...this.#typing(keystrokes), this.#everything()]));
+    this.#results.replaceChildren(...(log.size === 0 ? [] : [...this.#typing(keystrokes), ...this.#compiling(), this.#everything()]));
   }
 
   #typing(keystrokes: readonly Keystroke[]): HTMLElement[] {
@@ -58,9 +58,26 @@ export class PerformanceTab implements Tab {
     return [
       this.#section('Key pressed until its frame', this.#table(['Editor', 'Keys', 'Median', '95%', 'Max'], editors)),
       this.#section('Parts of that time', this.#table(['Part', 'Median', '95%', 'Max'], this.#parts(keystrokes))),
+      ...this.#waiting(keystrokes),
       this.#section('Where the time goes, per key', this.#work(averageWork(keystrokes))),
       this.#section('Slowest keys', ...slowest.map((key) => this.#keystroke(key))),
     ];
+  }
+
+  /** What kept the page busy while keys waited; left out when nothing measured did. */
+  #waiting(keystrokes: readonly Keystroke[]): HTMLElement[] {
+    const rows = averageWait(keystrokes).map(({ name, duration, keys }) => [name, String(keys), milliseconds(duration)]);
+    return rows.length === 0 ? [] : [this.#section('What ran while keys waited', this.#table(['What', 'Keys', 'Per key'], rows))];
+  }
+
+  /** The steps of a compile until its pages are painted, in order. */
+  #compiling(): HTMLElement[] {
+    const statistics = new Map(this.measuring.log.statistics().map((each) => [each.name, each]));
+    const rows = COMPILE_STEPS.flatMap((name) => {
+      const step = statistics.get(name);
+      return step ? [[name, String(step.count), ...[step.median, step.p95, step.max].map(milliseconds)]] : [];
+    });
+    return rows.length === 0 ? [] : [this.#section('Steps of a compile', this.#table(['Step', 'Count', 'Median', '95%', 'Max'], rows))];
   }
 
   #parts(keystrokes: readonly Keystroke[]): string[][] {
@@ -77,7 +94,9 @@ export class PerformanceTab implements Tab {
     details.open = this.#unfolded.has(key.start);
     details.addEventListener('toggle', () => (details.open ? this.#unfolded.add(key.start) : this.#unfolded.delete(key.start)));
     const parts = key.parts.map(({ name, duration }) => ` · ${PARTS.find((part) => part.name === name)?.label} ${milliseconds(duration)}`).join('');
-    details.append(element(this.doc, 'summary', '', `${milliseconds(key.duration)}${parts}`), this.#work(key.work));
+    const [blocker] = key.waitedFor;
+    const waited = blocker ? ` · waited for ${blocker.name} (${milliseconds(blocker.duration)})` : '';
+    details.append(element(this.doc, 'summary', '', `${milliseconds(key.duration)}${parts}${waited}`), this.#work(key.work));
     return details;
   }
 
@@ -153,6 +172,20 @@ const PARTS = [
   { name: 'key.work', label: 'handled' },
   { name: 'key.idle', label: 'until the frame' },
   { name: 'key.paint', label: 'painted' },
+] as const;
+
+const COMPILE_STEPS = [
+  'compile.roundtrip',
+  'compile.worker',
+  'engine.files',
+  'engine.typst',
+  'engine.svg',
+  'engine.evict',
+  'engine.json',
+  'engine.parse',
+  'compile.receive',
+  'preview.render',
+  'preview.paint',
 ] as const;
 
 /** How many of the slowest keys are listed. */

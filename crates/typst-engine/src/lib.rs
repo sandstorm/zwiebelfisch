@@ -114,6 +114,32 @@ struct CompileJson {
     /// no files in the engine; add them and compile again.
     #[serde(rename = "missingPackages")]
     missing_packages: Vec<String>,
+    timings: TimingsJson,
+}
+
+/// How long the steps of a compile took, in ms.
+#[derive(Default, Serialize)]
+struct TimingsJson {
+    /// Typst: evaluation and layout.
+    typst: f64,
+    /// Hashing the pages and drawing the changed ones as SVG.
+    svg: f64,
+    /// Dropping memoized results not used any more.
+    evict: f64,
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// The realm's clock, in ms (Rust's own does not work in wasm).
+    #[wasm_bindgen(js_namespace = performance)]
+    fn now() -> f64;
+}
+
+/// What `task` returns, and how many ms it took.
+fn timed<T>(task: impl FnOnce() -> T) -> (T, f64) {
+    let started = now();
+    let result = task();
+    (result, now() - started)
 }
 
 /// What `exportPdf` reports besides the PDF itself.
@@ -289,26 +315,26 @@ impl Engine {
     /// Compiles `main` and returns a `CompileJson` string.
     pub fn compile(&mut self, main: &str) -> String {
         let Some(id) = file_id(main) else {
-            return to_json(&CompileJson { pages: vec![], diagnostics: vec![], missing_packages: vec![] });
+            return to_json(&CompileJson { pages: vec![], diagnostics: vec![], missing_packages: vec![], timings: TimingsJson::default() });
         };
         self.world.set_main(id);
-        let warned = typst::compile::<PagedDocument>(&self.world);
+        let (warned, typst) = timed(|| typst::compile::<PagedDocument>(&self.world));
         let mut diagnostics: Vec<_> = warned.warnings.iter().map(|d| self.diagnostic(d)).collect();
-        let pages = match warned.output {
+        let (pages, svg) = match warned.output {
             Ok(document) => {
-                let pages = self.render_pages(&document);
+                let rendered = timed(|| self.render_pages(&document));
                 self.document = Some(document);
-                pages
+                rendered
             }
             Err(errors) => {
                 diagnostics.extend(errors.iter().map(|d| self.diagnostic(d)));
                 self.document = None;
-                vec![]
+                (vec![], 0.0)
             }
         };
         let missing_packages = self.world.take_missing_packages();
-        typst::comemo::evict(CACHE_MAX_AGE);
-        to_json(&CompileJson { pages, diagnostics, missing_packages })
+        let ((), evict) = timed(|| typst::comemo::evict(CACHE_MAX_AGE));
+        to_json(&CompileJson { pages, diagnostics, missing_packages, timings: TimingsJson { typst, svg, evict } })
     }
 
     /// Compiles `main` and exports it as PDF. Leaves the document used for
