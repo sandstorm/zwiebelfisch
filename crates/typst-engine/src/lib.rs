@@ -17,14 +17,14 @@ mod highlight;
 mod html;
 mod world;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroUsize;
 use std::ops::Range;
 
 use serde::Serialize;
 use typst::diag::{Severity, SourceDiagnostic};
 use typst::layout::{Abs, Point};
-use typst_layout::PagedDocument;
+use typst_layout::{Page, PagedDocument};
 use typst::introspection::PagedPosition;
 use typst::syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind};
 use typst::utils::hash128;
@@ -38,9 +38,6 @@ use world::{describe_font, file_id, file_path, FaceInfo, FontLoader, MemoryWorld
 pub struct Engine {
     world: MemoryWorld,
     document: Option<PagedDocument>,
-    /// SVGs of the pages of the last compilation, keyed by frame hash, so
-    /// unchanged pages are not re-exported.
-    svg_cache: HashMap<u128, String>,
     /// Where the elements of the last `compileHtml` are, for `elementsAtCursor`.
     html_elements: Option<html::ElementIndex>,
 }
@@ -223,7 +220,8 @@ struct PageJson {
     hash: String,
     width: f64,
     height: f64,
-    svg: String,
+    /// `None` for a page the caller has (its hash was in `known`).
+    svg: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -270,7 +268,7 @@ impl Engine {
     #[wasm_bindgen(constructor)]
     #[allow(clippy::new_without_default)]
     pub fn new() -> Engine {
-        Engine { world: MemoryWorld::new(), document: None, svg_cache: HashMap::new(), html_elements: None }
+        Engine { world: MemoryWorld::new(), document: None, html_elements: None }
     }
 
     /// Adds all faces of a font file. Returns how many were added (0 for
@@ -312,8 +310,10 @@ impl Engine {
         }
     }
 
-    /// Compiles `main` and returns a `CompileJson` string.
-    pub fn compile(&mut self, main: &str) -> String {
+    /// Compiles `main` and returns a `CompileJson` string. `known` are the
+    /// hashes of the pages the caller has: they come without their SVG, which
+    /// is neither drawn nor copied then. The engine itself remembers no pages.
+    pub fn compile(&mut self, main: &str, known: Vec<String>) -> String {
         let Some(id) = file_id(main) else {
             return to_json(&CompileJson { pages: vec![], diagnostics: vec![], missing_packages: vec![], timings: TimingsJson::default() });
         };
@@ -322,7 +322,7 @@ impl Engine {
         let mut diagnostics: Vec<_> = warned.warnings.iter().map(|d| self.diagnostic(d)).collect();
         let (pages, svg) = match warned.output {
             Ok(document) => {
-                let rendered = timed(|| self.render_pages(&document));
+                let rendered = timed(|| render_pages(&document, &known.into_iter().collect()));
                 self.document = Some(document);
                 rendered
             }
@@ -495,33 +495,6 @@ impl Engine {
 }
 
 impl Engine {
-    fn render_pages(&mut self, document: &PagedDocument) -> Vec<PageJson> {
-        let options = typst_svg::SvgOptions::default();
-        let mut cache = HashMap::with_capacity(document.pages().len());
-        let pages = document
-            .pages()
-            .iter()
-            .map(|page| {
-                let hash = hash128(&page.frame);
-                let svg = self
-                    .svg_cache
-                    .remove(&hash)
-                    .or_else(|| cache.get(&hash).cloned())
-                    .unwrap_or_else(|| typst_svg::svg(page, &options));
-                cache.insert(hash, svg.clone());
-                let size = page.frame.size();
-                PageJson {
-                    hash: format!("{hash:032x}"),
-                    width: size.x.to_pt(),
-                    height: size.y.to_pt(),
-                    svg,
-                }
-            })
-            .collect();
-        self.svg_cache = cache;
-        pages
-    }
-
     /// The jump for a click that landed on source `byte` in file `id`. Prefers
     /// the span of the glyph under the click: its node range and its boxes
     /// give precise highlights; falls back to the syntax leaf at `byte`.
@@ -619,6 +592,20 @@ fn box_json(b: highlight::PageBox) -> BoxJson {
 
 fn position_json(pos: &PagedPosition) -> PositionJson {
     PositionJson { page: pos.page.get() - 1, x: pos.point.x.to_pt(), y: pos.point.y.to_pt() }
+}
+
+/// The pages of `document`, those whose hash is `known` without their SVG.
+fn render_pages(document: &PagedDocument, known: &HashSet<String>) -> Vec<PageJson> {
+    let options = typst_svg::SvgOptions::default();
+    let page_json = |page: &Page| {
+        let Page { frame, bleed, fill, .. } = page;
+        // all the SVG is drawn from: the fill and the bleed are not in the frame
+        let hash = format!("{:032x}", hash128(&(frame, bleed, fill)));
+        let svg = (!known.contains(&hash)).then(|| typst_svg::svg(page, &options));
+        let size = frame.size();
+        PageJson { hash, width: size.x.to_pt(), height: size.y.to_pt(), svg }
+    };
+    document.pages().iter().map(page_json).collect()
 }
 
 fn to_json<T: Serialize>(value: &T) -> String {

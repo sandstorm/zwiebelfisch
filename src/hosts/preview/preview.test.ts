@@ -420,6 +420,14 @@ describe('Preview after the engine crashed', () => {
     expect(crashes).toEqual([{ message: crash.message, restarting: true }]);
   });
 
+  it('starts a new engine, which sends every page, when one was left out that it does not have', async () => {
+    const leftOut = { type: 'compile', result: { ...pages.result, pages: [{ ...page, svg: null }] } };
+    const { container, crashes } = setup((_, worker) => (worker === 1 ? leftOut : pages));
+    preview.update({ '/main.typ': 'Hi' }, '/main.typ');
+    await vi.waitFor(() => expect(container.querySelector('.zwf-preview__page svg')).not.toBeNull());
+    expect(crashes).toEqual([{ message: expect.stringContaining('left out the svg of a'), restarting: true }]);
+  });
+
   it('sends the new engine every file, also the bytes the crashed one had', async () => {
     const sent: unknown[] = [];
     engine.workers = [];

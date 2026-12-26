@@ -1,5 +1,5 @@
 import { SourceRange } from '../typst-document/typst-document';
-import type { CompileResult, HtmlResult, TypstDiagnostic, TypstEngine, PdfResult } from '../typst-engine/typst-engine';
+import type { CompileResult, CompileUpdate, HtmlResult, TypstDiagnostic, TypstEngine, PdfResult } from '../typst-engine/typst-engine';
 import { untarGz } from './tar';
 
 /**
@@ -27,7 +27,7 @@ export function withPackages(engine: TypstEngine, fetchPackage: PackageFetcher =
     }
   };
   /** Runs `task` until it misses no package that could still be downloaded. */
-  const withDownloads = async <R extends CompileResult | PdfResult | HtmlResult>(task: () => R): Promise<R> => {
+  const withDownloads = async <R extends CompileUpdate | PdfResult | HtmlResult>(task: () => R): Promise<R> => {
     for (;;) {
       const result = task();
       const wanted = result.missingPackages.filter((spec) => !failed.has(spec));
@@ -37,6 +37,7 @@ export function withPackages(engine: TypstEngine, fetchPackage: PackageFetcher =
   };
   return {
     compile: (main) => withDownloads(() => engine.compile(main)),
+    compileUpdate: (main, known) => withDownloads(() => engine.compileUpdate(main, known)),
     exportPdf: (main) => withDownloads(() => engine.exportPdf(main)),
     compileHtml: (main) => withDownloads(() => engine.compileHtml(main)),
   };
@@ -53,6 +54,8 @@ export interface PackageEngine {
    * that fails to download is reported as a diagnostic and not tried again.
    */
   compile(main: string): Promise<CompileResult>;
+  /** `TypstEngine.compileUpdate`, with packages downloaded like `compile`. */
+  compileUpdate(main: string, known: ReadonlySet<string>): Promise<CompileUpdate>;
   /** `TypstEngine.exportPdf`, with packages downloaded like `compile`. */
   exportPdf(main: string): Promise<PdfResult>;
   /** `TypstEngine.compileHtml`, with packages downloaded like `compile`. */

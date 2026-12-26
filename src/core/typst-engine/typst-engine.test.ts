@@ -39,6 +39,29 @@ describe('TypstEngine', () => {
     engine = await engineWithFonts();
   });
 
+  describe('compileUpdate', () => {
+    const write = (first: string, setup = '') => engine.setSource('/main.typ', `${setup}${first}\n#pagebreak()\nSecond`);
+    const hashes = (pages: readonly { hash: string }[]) => new Set(pages.map(({ hash }) => hash));
+
+    it('leaves out the SVG of the known pages only, remembering none itself', () => {
+      write('First');
+      const { pages } = engine.compile('/main.typ');
+      write('Changed');
+      const update = () => engine.compileUpdate('/main.typ', hashes(pages)).pages;
+      expect(update().map(({ svg }) => svg === null)).toEqual([false, true]);
+      expect(update()).toEqual(update());
+      expect(update()[1]).toEqual({ ...pages[1], svg: null });
+      expect(engine.compile('/main.typ').pages[1]).toEqual(pages[1]);
+    });
+
+    it('draws a page again whose fill changed, not its content', () => {
+      write('First');
+      const { pages } = engine.compile('/main.typ');
+      write('First', '#set page(fill: red)\n');
+      expect(engine.compileUpdate('/main.typ', hashes(pages)).pages.map(({ svg }) => svg === null)).toEqual([false, false]);
+    });
+  });
+
   it('tells how long the steps of a compile took', () => {
     engine.setSource('/main.typ', '= Timed\n\n#lorem(500)');
     const started = performance.now();

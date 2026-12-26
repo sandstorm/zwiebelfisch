@@ -24,7 +24,7 @@ Zwiebelfisch is a Typst editor that runs in the browser: no server needed to edi
 )
 
 - *Two parsers:* the compiler's own parser stays in the worker; everything on the main thread reads Typst through Lezer.
-- *Only changes cross the worker boundary:* the preview sends a file once, then only when it changed; the worker sends back only pages whose SVG changed.
+- *Only changes cross the worker boundary:* the preview sends a file once, then only when it changed; the worker tells the engine which pages the preview has, so only the others are drawn as SVG and sent back.
 
 == Code structure <architecture-overview-layers>
 

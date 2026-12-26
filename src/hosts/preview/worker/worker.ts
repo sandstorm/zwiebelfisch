@@ -68,9 +68,17 @@ export class EngineWorker {
       this.listener.onDidLoad(message.event);
       return;
     }
+    let answer: EngineAnswer;
+    try {
+      answer = this.decode(message);
+    } catch (error) {
+      // out of step: only a new worker, which knows of no pages, sends them all again
+      this.crashed(error instanceof Error ? error.message : String(error));
+      return;
+    }
     const resolve = this.pending.get(message.id);
     this.pending.delete(message.id);
-    resolve?.(this.decode(message));
+    resolve?.(answer);
     if (message.type === 'error' && message.crashed) this.crashed(message.message);
   }
 

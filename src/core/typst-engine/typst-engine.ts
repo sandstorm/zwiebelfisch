@@ -31,6 +31,11 @@ export interface TypstEngine {
   remove(path: string): void;
   compile(main: string): CompileResult;
   /**
+   * `compile` for who keeps the pages: those whose hash is in `known` come without their SVG, which is neither drawn nor
+   * copied then (most of a long document's compile after a small edit).
+   */
+  compileUpdate(main: string, known: ReadonlySet<string>): CompileUpdate;
+  /**
    * Compiles `main` and exports it as a PDF file (null if the document has
    * errors). Does not replace the document of the last `compile`, which
    * hit-testing uses, so `main` may be another entry than the preview's.
@@ -116,6 +121,12 @@ export interface CompileResult {
   timings: CompileTimings;
 }
 
+/** What `compileUpdate` made: the pages the caller has without their SVG. */
+export type CompileUpdate = Omit<CompileResult, 'pages'> & { pages: PageUpdate[] };
+
+/** A page; `svg` null: the caller has the page with this hash. */
+export type PageUpdate = Omit<Page, 'svg'> & { svg: string | null };
+
 /** How long the steps of a compile took, in ms, in their order. */
 export interface CompileTimings {
   /** Typst: evaluation and layout. */
@@ -124,7 +135,7 @@ export interface CompileTimings {
   readonly svg: number;
   /** Dropping memoized results not used any more. */
   readonly evict: number;
-  /** Writing the result (every page's SVG) as JSON and copying it out of the wasm. */
+  /** Writing the result (the SVGs of the pages not known) as JSON and copying it out of the wasm. */
   readonly json: number;
   /** Reading that JSON. */
   readonly parse: number;
@@ -266,6 +277,15 @@ export async function createEngine(wasm: InitInput | Promise<InitInput>): Promis
     unloadedFonts = [];
     return result;
   };
+  const compileUpdate = (main: string, known: ReadonlySet<string>): CompileUpdate => {
+    const started = performance.now();
+    const json = call(() => engine.compile(main, [...known]));
+    const answered = performance.now();
+    const result = report<CompileReport>(json);
+    const { typst, svg, evict } = result.timings;
+    const timings = { typst, svg, evict, json: Math.max(0, answered - started - typst - svg - evict), parse: performance.now() - answered };
+    return { ...result, timings };
+  };
   return {
     addFont: (data) => {
       if (call(() => engine.addFont(data)) === 0) throw new Error('no font found in the given data');
@@ -281,15 +301,9 @@ export async function createEngine(wasm: InitInput | Promise<InitInput>): Promis
     setSource: (path, text) => assertValidPath(call(() => engine.setSource(path, text)), path),
     setBinary: (path, data) => assertValidPath(call(() => engine.setBinary(path, data)), path),
     remove: (path) => call(() => engine.remove(path)),
-    compile: (main) => {
-      const started = performance.now();
-      const json = call(() => engine.compile(main));
-      const answered = performance.now();
-      const result = report<CompileReport>(json);
-      const { typst, svg, evict } = result.timings;
-      const timings = { typst, svg, evict, json: Math.max(0, answered - started - typst - svg - evict), parse: performance.now() - answered };
-      return { ...result, timings };
-    },
+    // none known: every page has its SVG
+    compile: (main) => compileUpdate(main, new Set()) as CompileResult,
+    compileUpdate,
     exportPdf: (main) => {
       const { pdf, json } = call(() => consume(engine.exportPdf(main), (exported) => ({ pdf: exported.pdf() ?? null, json: exported.report() })));
       return { pdf, ...report<Omit<PdfResult, 'pdf'>>(json) };
@@ -359,7 +373,7 @@ function consume<T extends { free(): void }, R>(made: T, read: (made: T) => R): 
 }
 
 /** The report of a compile: with the times the wasm can take itself. */
-type CompileReport = Omit<CompileResult, 'timings'> & { timings: Pick<CompileTimings, 'typst' | 'svg' | 'evict'> };
+type CompileReport = Omit<CompileUpdate, 'timings'> & { timings: Pick<CompileTimings, 'typst' | 'svg' | 'evict'> };
 
 /** The report of an HTML compile: its files without their data. */
 type HtmlReport = Omit<HtmlResult, 'files'> & { files: Omit<HtmlFile, 'data'>[] };

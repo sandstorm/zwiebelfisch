@@ -30,6 +30,25 @@ describe('HashedSender and HashedReceiver with pages', () => {
   });
 });
 
+describe('HashedSender and HashedReceiver with pages already left out by the engine', () => {
+  it('pass them on: the engine leaves out those known', () => {
+    const sender = new HashedSender<Page, 'svg'>('svg');
+    const receiver = new HashedReceiver<Page, 'svg'>('svg');
+    expect([...sender.known]).toEqual([]);
+    receiver.decode(sender.encode([page('a'), page('b')]));
+    expect([...sender.known]).toEqual(['a', 'b']);
+    sender.encode([]);
+    expect([...sender.known]).toEqual(['a', 'b']);
+    expect(receiver.decode(sender.encode([{ ...page('a'), svg: null }, page('c')]))).toEqual([page('a'), page('c')]);
+    expect([...sender.known]).toEqual(['a', 'c']);
+  });
+
+  it('refuse a page left out that the preview does not have', () => {
+    const receiver = new HashedReceiver<Page, 'svg'>('svg');
+    expect(() => receiver.decode([{ ...page('a'), svg: null }])).toThrow(/left out the svg of a/);
+  });
+});
+
 describe('HashedSender and HashedReceiver with HTML files', () => {
   it('send the data of a file only when the preview does not have it, and put it back on arrival', () => {
     const sender = new HashedSender<HtmlFile, 'data'>('data');

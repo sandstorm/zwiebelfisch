@@ -45,12 +45,12 @@ async function handle({ engine, files, pages, htmlFiles, packages }: Session, re
     case 'compile': {
       const started = performance.now();
       let updated = started;
-      const result = await files.update(request.files, () => {
+      const result = await files.update(request.files, async () => {
         updated = performance.now();
-        return packages.compile(request.main);
+        const compiled = await packages.compileUpdate(request.main, pages.known);
+        return { ...compiled, pages: pages.encode(compiled.pages) };
       });
-      const encoded = { ...result, pages: pages.encode(result.pages) };
-      return { id: request.id, type: 'compile', result: encoded, memoryInUse: engine.memoryInUse, duration: performance.now() - started, filesDuration: updated - started };
+      return { id: request.id, type: 'compile', result, memoryInUse: engine.memoryInUse, duration: performance.now() - started, filesDuration: updated - started };
     }
     case 'html': {
       const result = await files.update(request.files, () => packages.compileHtml(request.main));

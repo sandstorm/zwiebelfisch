@@ -42,6 +42,17 @@ describe('withPackages', () => {
     expect(fetchPackage).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves out the known pages also after a download, none that the caller does not have', async () => {
+    const bare = await engineWithFonts();
+    const project = withPackages(bare, async () => greet);
+    bare.setSource('/main.typ', 'Known');
+    const { pages } = await project.compile('/main.typ');
+    bare.setSource('/main.typ', `Known\n#pagebreak()\n${doc}`);
+    const update = await project.compileUpdate('/main.typ', new Set(pages.map(({ hash }) => hash)));
+    expect(update.diagnostics).toEqual([]);
+    expect(update.pages.map(({ svg }) => svg === null)).toEqual([true, false]);
+  });
+
   it('tells which packages are on the way while they download', async () => {
     const bare = await engineWithFonts();
     const seen: (readonly string[])[] = [];

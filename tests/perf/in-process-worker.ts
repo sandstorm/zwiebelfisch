@@ -129,10 +129,9 @@ async function compile({ engine, packages, known, sent }: Session, files: Record
     if (typeof content === 'string') engine.setSource(path, content);
     else if (content) engine.setBinary(path, content);
   }
-  const result = await packages.compile(main);
+  const result = await packages.compileUpdate(main, sent);
   if (result.pages.length === 0) return result;
-  const pages = result.pages.map((page) => (sent.has(page.hash) ? { ...page, svg: null } : page));
   sent.clear();
   for (const page of result.pages) sent.add(page.hash);
-  return { ...result, pages };
+  return result;
 }
