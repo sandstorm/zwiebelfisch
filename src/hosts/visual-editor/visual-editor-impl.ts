@@ -83,7 +83,7 @@ export class VisualEditor {
     this.tiptap.view.updateState(
       EditorState.create({
         schema,
-        doc: parseTypst(document.text, schema),
+        doc: parseTypst(document, schema),
         plugins: this.tiptap.state.plugins,
       }),
     );
@@ -209,7 +209,7 @@ export class VisualEditor {
 
   private syncFromDocument(): void {
     const { state } = this.tiptap;
-    const target = parseTypst(this.document.text, state.schema);
+    const target = parseTypst(this.document, state.schema);
     const tr = perf.span('convert.apply', () => applyTypstChanges(state.tr, target));
     if (tr.docChanged) this.tiptap.view.dispatch(tr.setMeta(FROM_DOCUMENT, true).setMeta('addToHistory', false));
   }

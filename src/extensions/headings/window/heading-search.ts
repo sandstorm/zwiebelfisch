@@ -18,9 +18,10 @@ export function headingSearch(project: Pick<Project, 'paths' | 'document'>, wind
     provideItems: () => {
       const next = new Map<ProjectPath, { text: string; headings: FoundHeading[] }>();
       for (const path of project.paths().filter(ProjectPath.isTypst)) {
-        const text = project.document(path)?.text ?? '';
+        const document = project.document(path)!;
+        const { text } = document;
         const known = scans.get(path);
-        next.set(path, known?.text === text ? known : { text, headings: findHeadings(text) });
+        next.set(path, known?.text === text ? known : { text, headings: findHeadings(document) });
       }
       scans = next;
       return [...next].flatMap(([path, { headings }]) =>

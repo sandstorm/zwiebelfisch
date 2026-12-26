@@ -8,6 +8,7 @@ import { UndoRedo } from '@tiptap/extensions';
 import { Disposable } from '../../../core/disposable/disposable';
 import { perf } from '../../../core/perf/perf';
 import { minimalChange, SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
+import type { TypstSource as Source } from '../../../core/typst-syntax/typst-syntax';
 import { TypstConversions } from './typst-conversions';
 import { parseDocument } from './parser';
 import { escapeMarkup, printed, type Span } from './serializer';
@@ -39,8 +40,8 @@ export function documentExtensions(nodes: readonly DocumentNodeSpec[], marks: re
   return [Paragraph, Text, UndoRedo, ...new Set(contributed), TypstDocument, RawBlock, RawInline, SoftBreak, TypstSource, sourceAnchors([...BASE_NODES, ...nodes])];
 }
 
-/** The document `source` parses to, through the specs attached to `schema` (see `attachGrammar`). */
-export function parseTypst(source: string, schema: Schema): Node {
+/** The document `source` (a text, or a TypstDocument: its shared syntax tree) parses to, through the specs attached to `schema` (see `attachGrammar`). */
+export function parseTypst(source: Source, schema: Schema): Node {
   return perf.span('convert.parse', () => parseDocument(source, schema, TypstConversions.of(schema)));
 }
 

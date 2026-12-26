@@ -78,8 +78,8 @@ export class TypstStyleIndex implements ProjectStyles {
   }
 
   private rescan(path: ProjectPath): void {
-    const content = this.project.content(path);
-    if (ProjectPath.isTypst(path) && typeof content === 'string') this.scans.set(path, scanStyles(content));
+    const document = this.project.document(path);
+    if (document) this.scans.set(path, scanStyles(document));
   }
 
   private collect(): TypstStyle[] {

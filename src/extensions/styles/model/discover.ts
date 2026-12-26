@@ -1,21 +1,22 @@
 // Style discovery: the functions a Typst file declares as block or inline styles (`/// @style …`). See styles in ../styles.ts.
 import type { SyntaxNode } from '@lezer/common';
 import type { ProjectPath } from '../../../core/paths/paths';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { sourceText, syntaxTree, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
 
 /**
- * The styles `text` declares, in source order: a top-level `#let name(body) = …`
+ * The styles `source` declares, in source order: a top-level `#let name(body) = …`
  * (one positional parameter, the content; named parameters with defaults are
  * fine) right below a doc comment line `/// @style block|inline [Label]`
  * (other `///` lines may come before it, as tidy writes them). Without a label
  * a style is called by its name.
  */
-export function scanStyles(text: string): FoundStyle[] {
+export function scanStyles(source: TypstSource): FoundStyle[] {
+  const text = sourceText(source);
   // no declaration without `@style`: most files, and every keystroke in them, need no parse
   if (!text.includes('@style')) return [];
   const styles: FoundStyle[] = [];
   let declared: Declaration | null = null;
-  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(source).topNode.firstChild; node; node = node.nextSibling) {
     const name = node.name === 'LetBinding' && declared ? styleFunction(text, node) : null;
     if (name) styles.push({ name, kind: declared!.kind, label: declared!.label || name });
     declared = nextDeclaration(text, node, declared);

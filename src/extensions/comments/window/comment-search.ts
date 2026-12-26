@@ -28,9 +28,10 @@ export function commentSearch({ project, window }: CommentSearchContext, cards: 
     provideItems: () => {
       const next = new Map<ProjectPath, { text: string; notes: FoundNote[] }>();
       for (const path of project.paths().filter(ProjectPath.isTypst)) {
-        const text = project.document(path)?.text ?? '';
+        const document = project.document(path)!;
+        const { text } = document;
         const known = scans.get(path);
-        next.set(path, known?.text === text ? known : { text, notes: findNotes(text) });
+        next.set(path, known?.text === text ? known : { text, notes: findNotes(document) });
       }
       scans = next;
       return [...next].flatMap(([path, { notes }]) =>

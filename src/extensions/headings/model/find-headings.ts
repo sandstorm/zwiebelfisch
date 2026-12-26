@@ -1,12 +1,13 @@
 // The headings of Typst source with their level, words and place (search everywhere lists them). See headings in
 // ../headings.ts.
 import { SourceRange } from '../../../core/typst-document/typst-document';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { sourceText, syntaxTree, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
 
-/** Every heading of `text` in source order (`= Title` markup; headings with empty text left out). */
-export function findHeadings(text: string): FoundHeading[] {
+/** Every heading of `source` in source order (`= Title` markup; headings with empty text left out). */
+export function findHeadings(source: TypstSource): FoundHeading[] {
+  const text = sourceText(source);
   const headings: FoundHeading[] = [];
-  syntaxTree(text).iterate({
+  syntaxTree(source).iterate({
     enter: (node) => {
       if (node.name !== 'Heading') return;
       const markup = node.node.getChild('Markup');

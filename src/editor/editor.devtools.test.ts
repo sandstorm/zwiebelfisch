@@ -2,6 +2,7 @@
 // Tests for the devtools extension (extensions/devtools/devtools.ts) in the widget, every extension instrumented
 // (preview mocked: no worker in jsdom; `engine.compiled(bytes)` tells the engine's memory after a compile).
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { perf } from '../core/perf/perf';
 import { createEditor, type EditorOptions } from './editor';
 
 const engine = vi.hoisted(() => {
@@ -217,11 +218,23 @@ describe('devtools', () => {
     await vi.waitFor(() => expect(status.textContent).toMatch(/^Typing 95%: [\d.]+ ms$/), 3000);
     await frame();
     expect(content.textContent).toContain('Measuring: 1 keys');
-    for (const name of ['convert.parse', 'text.parse', 'listener.visualEditor.document.onDidChange', 'listener.labels.project.onDidChangeFile']) expect(content.textContent).toContain(name);
+    for (const name of ['convert.parse', 'document.parse', 'listener.visualEditor.document.onDidChange', 'listener.labels.project.onDidChangeFile']) expect(content.textContent).toContain(name);
 
     editor.updateSettings({ 'devtools.measure': undefined });
     expect(status.hidden).toBe(true);
     await frame();
     expect(content.textContent).toContain('Stopped');
+  });
+
+  it('parses a changed file once, for all who read its tree', () => {
+    const styled = (word: string) => `/// @style block Note\n#let note(body) = body\n\n= Hello ${word} <intro>\n\nSee @intro.`;
+    const { editor } = mount({ source: styled('you') });
+    const names: string[] = [];
+    const collecting = perf.collect(({ name }) => names.push(name));
+    editor.source = styled('all');
+    collecting.dispose();
+    // the labels, the styles and the Visual editor read it
+    expect(names).toEqual(expect.arrayContaining(['listener.labels.project.onDidChangeFile', 'listener.styles.project.onDidChangeFile', 'convert.parse']));
+    expect(names.filter((name) => name.endsWith('.parse') && !name.startsWith('convert'))).toEqual(['document.parse']);
   });
 });

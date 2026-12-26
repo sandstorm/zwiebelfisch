@@ -1,11 +1,11 @@
 // Parsing Typst text into the Visual editor's document (TypstToProseMirrorParser). See typst-conversion.ts.
-import type { SyntaxNode } from '@lezer/common';
+import type { SyntaxNode, Tree } from '@lezer/common';
 import type { Mark, Node, Schema } from '@tiptap/pm/model';
 import type { PlacedNode, TypstParseContext } from './typst-conversion';
 import type { TypstConversions } from './typst-conversions';
 import { type BlockLabel, labelAfterBlock, splitTrailingLabel } from './labels';
 import { layout } from './unchanged-nodes';
-import { calleeName, children, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { calleeName, children, sourceText, syntaxTree, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
 import { type SourceOffset, SourceRange } from '../../../core/typst-document/typst-document';
 
 /**
@@ -14,8 +14,8 @@ import { type SourceOffset, SourceRange } from '../../../core/typst-document/typ
  * Markup is segmented into blocks, and every block and piece of inline syntax goes to the specs' parse rules for it;
  * what none models stays raw.
  */
-export function parseDocument(source: string, schema: Schema, grammar: TypstConversions): Node {
-  return new TypstToProseMirrorParser(schema, source, grammar).document();
+export function parseDocument(source: TypstSource, schema: Schema, grammar: TypstConversions): Node {
+  return new TypstToProseMirrorParser(schema, sourceText(source), grammar).document(syntaxTree(source));
 }
 
 /** Parses one source text into a document: what the specs' parse functions get as their `TypstParseContext`. */
@@ -29,9 +29,10 @@ class TypstToProseMirrorParser implements TypstParseContext {
     private readonly grammar: TypstConversions,
   ) {}
 
-  document(): Node {
+  /** The document of `tree`, the source's syntax tree. */
+  document(tree: Tree): Node {
     const { schema, source } = this;
-    const segments = this.segment(children(syntaxTree(source).topNode));
+    const segments = this.segment(children(tree.topNode));
     if (segments.length === 0) {
       return schema.nodes.doc.create({ lead: source, trail: '' }, [this.textblock({ type: 'paragraph', attrs: { src: '' } }, 0, [])]);
     }
