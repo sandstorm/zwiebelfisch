@@ -27,7 +27,6 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => ({
     scale = 1;
     visiblePage = { index: 0, count: 0 };
     onDidChangeView = () => ({ dispose() {} });
-    registerPdfExportOption = () => ({ dispose() {} });
     registerViewOption = () => ({ dispose() {} });
     viewOptions = () => [];
     onDidChangeViewOptions = () => ({ dispose() {} });
@@ -39,7 +38,6 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => ({
     activeRenderer = 'pages';
     setActiveRenderer() {}
     onDidChangeRenderers = () => ({ dispose() {} });
-    pdfExportOptions = () => [];
     dispose() {}
   },
 }));

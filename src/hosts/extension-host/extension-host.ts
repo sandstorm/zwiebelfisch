@@ -14,7 +14,7 @@ import type { ConfigurationProperty, Workspace, WorkspaceHost } from './workspac
  * The extension host (`ExtensionHost`) runs it: activated once, in list order, after every extension's `contributes`
  * is known and before any editor exists. What it pushes into `context.subscriptions` is disposed with the widget.
  */
-export interface Extension {
+export interface Extension<Api = unknown> {
   /** Unique in the list (e.g. `files`); a host replaces a built-in by leaving out the one with this id. */
   readonly id: string;
   /**
@@ -22,8 +22,42 @@ export interface Extension {
    * manifest): its settings, commands, keys and languages.
    */
   readonly contributes?: ExtensionContributions;
-  /** Registers the extension's contributions; everything it pushes into `context.subscriptions` is disposed with the widget. */
-  activate(context: ExtensionContext): void;
+  /**
+   * Registers the extension's contributions; everything it pushes into `context.subscriptions` is disposed with the
+   * widget. What it returns is its API for other extensions (`extensions.getExtension`), described in its contract file
+   * `<name>-api.ts`; most return nothing.
+   */
+  activate(context: ExtensionContext): Api;
+}
+
+/** Only a type: carries `Api` in `ExtensionId`, no such property exists. */
+declare const API: unique symbol;
+/** The id of an extension that offers other extensions the API `Api`, made by `extensionId` in its contract file. */
+export type ExtensionId<Api> = string & { readonly [API]?: Api };
+
+/** `id` as the id of an extension whose `activate` returns `Api`: `extensionId<PdfExportApi>('pdf-export')`. */
+export function extensionId<Api>(id: string): ExtensionId<Api> {
+  return id;
+}
+
+/** The other extensions of the widget (VS Code's `extensions` namespace). */
+export interface Extensions {
+  /**
+   * The extension `id` with its API, activated first if it is not yet: the order of the list does not matter. undefined
+   * when the widget runs without it, so whoever asks must do without. Two extensions that need each other are an error.
+   *
+   * Only while the asking extension's `activate` runs (later it throws; in src/extensions the lint rule
+   * `local/extension-lookup` allows it only directly in `activate`), so everything an extension needs stands in one place
+   * and is settled at the start. Needed later: keep what it gave.
+   */
+  getExtension<Api>(id: ExtensionId<Api>): ActivatedExtension<Api> | undefined;
+}
+
+/** An activated extension as others see it (VS Code's `Extension`). */
+export interface ActivatedExtension<Api> {
+  readonly id: string;
+  /** What its `activate` returned. */
+  readonly exports: Api;
 }
 
 /** What an extension declares up front (VS Code's `contributes`). */
@@ -68,6 +102,8 @@ export interface ExtensionContext {
    * the session storage, under the main file's path), apart from other extensions'. E.g. which folders are open.
    */
   readonly workspaceState: Memento;
+  /** The other extensions and their APIs, to look up while `activate` runs (VS Code's `extensions` namespace). */
+  readonly extensions: Extensions;
   /** Commands by id and their key bindings (VS Code's `commands` namespace). */
   readonly commands: Commands;
   /**
@@ -85,7 +121,7 @@ export interface ExtensionContext {
   readonly visualEditor: VisualEditorContributions;
   /** CodeMirror extensions for every Source editor. */
   readonly sourceEditor: SourceEditorContributions;
-  /** Toolbar items and PDF export options of the preview; reveal and clicks; its compile results (diagnostics, snippets, PDFs). */
+  /** View options, renderers and overlays of the preview; reveal and clicks; its compile results (diagnostics, snippets, PDFs). */
   readonly preview: PreviewContributions;
 }
 

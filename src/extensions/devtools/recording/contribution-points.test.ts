@@ -83,7 +83,7 @@ describe('describeContribution', () => {
       details: ['after " ", "("'],
       rank: ['@'],
     });
-    expect(describeAt('preview.registerPdfExportOption', { id: 'comments.include', label: 'Include comments', default: false, apply: () => ({}) })).toEqual({
+    expect(describeAt('pdf-export.registerOption', { id: 'comments.include', label: 'Include comments', default: false, apply: () => ({}) })).toEqual({
       title: 'comments.include',
       details: ['"Include comments"', 'default false'],
     });

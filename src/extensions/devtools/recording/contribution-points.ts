@@ -112,7 +112,7 @@ const POINTS: Readonly<Record<string, Describer>> = {
     const { id, label, output } = record(renderer);
     return { title: String(id), details: [`"${String(label)}"`, `output ${String(output)}`] };
   },
-  'preview.registerPdfExportOption': ([option]) => {
+  'pdf-export.registerOption': ([option]) => {
     const { id, label, default: value } = record(option);
     return { title: String(id), details: [`"${String(label)}"`, `default ${String(value)}`] };
   },

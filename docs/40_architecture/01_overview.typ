@@ -35,7 +35,7 @@ Zwiebelfisch is a Typst editor that runs in the browser: no server needed to edi
 
 - *`core/`*: models without DOM like `TypstDocument`, `Project`.
 - *`hosts/`*: the main view components, and extension APIs: `visual-editor/`, `source-editor/`, `preview/`, `window/`, plus the namespaces `commands/`, `languages/`, `scm/` and `extension-host/` (with `workspace/`).
-- *`extensions/`*: one per feature, we try to push as much as possible into extensions. *Extensions cannot depend on other extensions*.
+- *`extensions/`*: one per feature, we try to push as much as possible into extensions. *Extensions see only each other's contracts* (@architecture-extensions-others).
 - *`editor/`*: `createEditor` and the `Widget`, which makes and wires the hosts; *`editor-element/`*: the `<zwiebelfisch-editor>` custom element.
 - *`testing/`*: helpers for `*.test.ts` only.
 
@@ -44,4 +44,4 @@ Zwiebelfisch is a Typst editor that runs in the browser: no server needed to edi
 The code is organized in a way inspired by VS Code. A *workbench* offers the main UI elements and extension APIs, and extensions implement features.
 
 - *We try to keep hosts as small as possible, and move as much logic as possible into extensions.*
-- *Extensions never import each other;* they meet at the hosts' contribution points (@architecture-extensions-points), e.g. by calling a command from another extension.
+- *Extensions never import each other's code;* they meet at the hosts' contribution points (@architecture-extensions-points) or ask for another one's API (@architecture-extensions-others).

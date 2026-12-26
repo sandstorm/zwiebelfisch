@@ -5,10 +5,10 @@ import { Disposable } from '../../core/disposable/disposable';
 import { ProjectPath } from '../../core/paths/paths';
 import { Project } from '../../core/project/project';
 import type { TypstDiagnostic, PdfEntry, PdfResult } from '../../core/typst-engine/typst-engine';
-import type { PdfExportOption } from '../../hosts/preview/preview';
 import type { MenuItem } from '../../hosts/commands/commands';
 import type { ExtensionContext } from '../../hosts/extension-host/extension-host';
 import { pdfExport } from './pdf-export';
+import type { PdfExportOption } from './pdf-export-api';
 import { SourceOffset } from '../../core/typst-document/typst-document';
 
 const path = ProjectPath.of;
@@ -40,11 +40,11 @@ function setup(result: Partial<PdfResult> = {}, main = path('/main.typ'), option
     workspaceState: { get: (_key: string, fallback?: unknown) => fallback, update: async () => {}, keys: () => [] },
     preview: {
       exportPdf,
-      pdfExportOptions: () => options,
       registerPaneOverlay: (element: HTMLElement) => (document.body.append(element), new Disposable(() => element.remove())),
     },
   };
-  pdfExport().activate(context as unknown as ExtensionContext);
+  const api = pdfExport().activate(context as unknown as ExtensionContext);
+  const registrations = options.map((option) => api.registerOption(option));
   const exportCommand = (values?: Record<string, boolean>) => commands.get('pdfExport.export')!(values) as Promise<Blob>;
   /** The name "Download PDF" saves the PDF under. */
   const downloadName = async () => {
@@ -57,7 +57,7 @@ function setup(result: Partial<PdfResult> = {}, main = path('/main.typ'), option
     void commands.get('pdfExport.download')!();
     return saved;
   };
-  return { exportPdf, exportCommand, downloadName, menu };
+  return { exportPdf, exportCommand, downloadName, menu, api, registrations };
 }
 
 /** A blob's bytes (jsdom's Blob has no `arrayBuffer`). */
@@ -99,6 +99,13 @@ describe('pdfExport', () => {
     const { exportPdf, exportCommand } = setup({}, path('/main.typ'), [marker('comments.include')]);
     await expect(exportCommand({ 'comments.includ': true })).rejects.toThrow('Unknown PDF export option: comments.includ');
     expect(exportPdf).not.toHaveBeenCalled();
+  });
+
+  it('leaves out an option once it is disposed, and refuses a second one with the same id', async () => {
+    const { exportCommand, api, registrations } = setup({}, path('/main.typ'), [marker('a.first')]);
+    expect(() => api.registerOption(marker('a.first'))).toThrow("PDF export option 'a.first' is already registered");
+    registrations[0].dispose();
+    await expect(exportCommand({ 'a.first': true })).rejects.toThrow('Unknown PDF export option: a.first');
   });
 
   it('puts "Download PDF" into the preview toolbar while pdfExport.download is on', () => {

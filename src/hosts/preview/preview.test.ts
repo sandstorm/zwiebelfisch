@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Tests for preview.ts: the PDF export options registry, the view options, the renderers, clicks, page overlays
+// Tests for preview.ts: the view options, the renderers, clicks, page overlays
 // and boxesFor, load events and pane overlays, the toolbar's entries by renderer, zooming, and restarting a crashed engine (the engine worker is replaced by a stub that answers what
 // `engine.answer` returns; `engine.tell` sends its load events).
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,6 @@ import {
   type PageClick,
   type EngineCrash,
   type LoadEvent,
-  type PdfExportOption,
   type PreviewRenderer,
   type PreviewViewOption,
 } from './preview';
@@ -52,29 +51,6 @@ class FakeWorker {
   }
 }
 vi.stubGlobal('Worker', FakeWorker);
-
-const option = (id: string): PdfExportOption => ({ id, label: id, default: false, apply: (entry) => entry });
-
-describe('Preview.registerPdfExportOption', () => {
-  let preview: Preview;
-  afterEach(() => preview.dispose());
-
-  it('lists the options in registration order, until disposed', () => {
-    preview = new Preview(document.createElement('div'));
-    preview.registerPdfExportOption(option('a.first'));
-    const late = preview.registerPdfExportOption(option('b.late'));
-    preview.registerPdfExportOption(option('c.second'));
-    expect(preview.pdfExportOptions().map((o) => o.id)).toEqual(['a.first', 'b.late', 'c.second']);
-    late.dispose();
-    expect(preview.pdfExportOptions().map((o) => o.id)).toEqual(['a.first', 'c.second']);
-  });
-
-  it('refuses a second option with the same id', () => {
-    preview = new Preview(document.createElement('div'));
-    preview.registerPdfExportOption(option('comments.include'));
-    expect(() => preview.registerPdfExportOption(option('comments.include'))).toThrow(/already registered/);
-  });
-});
 
 describe('Preview.update', () => {
   let preview: Preview;

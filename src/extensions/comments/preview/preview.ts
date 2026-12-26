@@ -3,6 +3,7 @@ import type { Disposable } from '../../../core/disposable/disposable';
 import type { Project } from '../../../core/project/project';
 import type { PdfEntry } from '../../../core/typst-engine/typst-engine';
 import type { PreviewContributions, PreviewEntry } from '../../../hosts/preview/preview';
+import type { PdfExportApi } from '../../pdf-export/pdf-export-api';
 import { includingMain, noteDefaultsPrelude } from '../model/note-defaults';
 import { withoutNotes } from '../model/without-notes';
 
@@ -11,8 +12,8 @@ import { withoutNotes } from '../model/without-notes';
  * generated entry giving them `NOTE_STYLE` before it includes the main file; without, they are left out of copies of
  * the sources (`withoutNotes`). The documents stay as they are.
  */
-export function registerIncludeComments(preview: Pick<PreviewContributions, 'registerPdfExportOption'>, project: Project): Disposable {
-  return preview.registerPdfExportOption({
+export function registerIncludeComments(pdfExport: PdfExportApi, project: Project): Disposable {
+  return pdfExport.registerOption({
     id: 'comments.include',
     label: 'Include comments',
     description: 'With the margin notes as the preview shows them; without, the final version',

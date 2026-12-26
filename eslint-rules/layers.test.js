@@ -22,6 +22,20 @@ describe('layers', () => {
     expect(await broken('src/extensions/styles/styles.ts', "import { TypstStyleIndex } from './model/typst-style-index';")).toEqual([]);
   });
 
+  it("lets an extension import another one's contract only, which itself imports no extension", async () => {
+    expect(await broken('src/extensions/styles/styles.ts', "import { PDF_EXPORT } from '../pdf-export/pdf-export-api';")).toEqual([]);
+    expect(await broken('src/extensions/styles/styles.ts', "import { pdfExport } from '../pdf-export/pdf-export';")).toEqual(['local/dependencies']);
+    expect(await broken('src/extensions/pdf-export/pdf-export-api.ts', "import { pdfExport } from './pdf-export';")).toEqual(['local/dependencies']);
+    expect(await broken('src/extensions/comments/model/find-notes.ts', "import { PDF_EXPORT } from '../../pdf-export/pdf-export-api';")).toEqual(['local/dependencies']);
+  });
+
+  it('looks other extensions up directly in activate only', async () => {
+    const file = 'src/extensions/styles/styles.ts';
+    expect(await broken(file, 'export const a = { activate({ extensions }) { extensions.getExtension(ID); } };')).toEqual([]);
+    expect(await broken(file, 'export const a = { activate({ extensions }) { return () => extensions.getExtension(ID); } };')).toEqual(['local/extension-lookup']);
+    expect(await broken(file, 'export function find(context) { return context.extensions.getExtension(ID); }')).toEqual(['local/extension-lookup']);
+  });
+
   it('keeps hosts free of extensions, editor/ and testing/', async () => {
     expect(await broken('src/hosts/extension-host/extension-host.ts', "import { files } from '../../extensions/files/files';")).toEqual(['local/dependencies']);
     expect(await broken('src/hosts/extension-host/extension-host.test.ts', "import { schema } from '../../testing/testing';")).toEqual(['local/dependencies']);

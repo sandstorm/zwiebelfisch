@@ -4,7 +4,7 @@
 //   option: `core/`, `hosts/`, `extensions/`), or a folder inside a module listed in the `subModules` option
 //   (`hosts/visual-editor/typst-conversion`): a module of its own, which its parent module also enters by its entry.
 // - Its entry file is named like it, `x/x.ts` (a stylesheet may be `x/x.css`). From outside the module only the entry
-//   may be imported; inside it everything is open.
+//   may be imported, and in the folders of the `contractFolders` option its contract `x/x-api.ts`; inside it everything is open.
 // - Only TypeScript and CSS files count.
 // - The exceptions are the `exceptions` option.
 //
@@ -28,13 +28,14 @@ export function moduleOf(file, { srcRoot, groupingFolders = [], subModules = [] 
 
 /** Why `importer` may not import `target` (both absolute), or null if it may. */
 export function boundaryViolation(importer, target, options) {
-  const { srcRoot, exceptions = [] } = options;
+  const { srcRoot, contractFolders = [], exceptions = [] } = options;
   const module = moduleOf(target, options);
   if (!module || !SOURCE.test(target) || importer.startsWith(module + path.sep)) return null;
   const name = path.basename(module);
   if (path.dirname(target) === module && path.basename(target).replace(SOURCE, '') === name) return null;
   const relImporter = path.relative(path.dirname(srcRoot), importer);
   const rel = path.relative(srcRoot, target);
+  if (contractFolders.includes(rel.split(path.sep)[0]) && target === path.join(module, `${name}-api.ts`)) return null;
   if (exceptions.some((exception) => rel === exception.target && new RegExp(exception.importers).test(relImporter))) return null;
   const folder = path.relative(srcRoot, module);
   return `import ${folder}/ through its entry file ${folder}/${name}.ts`;
@@ -51,6 +52,7 @@ export default {
           srcRoot: { type: 'string' },
           groupingFolders: { type: 'array', items: { type: 'string' } },
           subModules: { type: 'array', items: { type: 'string' } },
+          contractFolders: { type: 'array', items: { type: 'string' } },
           exceptions: {
             type: 'array',
             items: {

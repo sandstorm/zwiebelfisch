@@ -44,6 +44,11 @@ describe('entry-imports', () => {
     expect(lint('src/editor/editor.ts', "import { x } from '../editor-element/editor-element';")).toEqual([]);
   });
 
+  it("lets an extension's contract be imported besides its entry", () => {
+    expect(lint('src/extensions/comments/comments.ts', "import { x } from '../pdf-export/pdf-export-api';")).toEqual([]);
+    expect(lint('src/index.ts', "import { x } from './extensions/pdf-export/pdf-export-api';")).toEqual([]);
+  });
+
   it('enters a host through its entry file only (hosts/ only groups)', () => {
     expect(lint('src/editor/editor.ts', "import { x } from '../hosts/extension-host/extension-host';")).toEqual([]);
     expect(lint('src/editor/editor.ts', "import { x } from '../hosts/window/layout/window-layout';")).toEqual([

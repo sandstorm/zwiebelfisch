@@ -14,11 +14,6 @@ import type { ElementLocation, HtmlFile, TypstDiagnostic, PageIndex, PageRect, P
  */
 export interface PreviewContributions {
   /**
-   * Offers a choice for PDF exports (a checkbox), until disposed. An export applies every option, in registration
-   * order, each to what the ones before it made. Throws when an option with the same `id` is registered.
-   */
-  registerPdfExportOption(option: PdfExportOption): Disposable;
-  /**
    * Adds a way to show the document instead of its pages, until disposed; `setActiveRenderer` chooses which is shown.
    * Throws when a renderer with the same `id` is registered (`pages` is the built-in one's).
    */
@@ -44,8 +39,6 @@ export interface PreviewContributions {
   readonly visiblePage: VisiblePage;
   /** The pages were scrolled, resized, zoomed or shown anew (`zoom`, `scale`, `visiblePage`); at most once per frame. */
   readonly onDidChangeView: Event<void>;
-  /** The registered PDF export options, in the order an export applies them. */
-  pdfExportOptions(): readonly PdfExportOption[];
   /**
    * The errors and warnings of each compilation of the newest files given to the preview (results of outdated
    * files are not reported, so the offsets match the text last given).
@@ -192,27 +185,6 @@ export interface PageOverlay {
   set(boxes: readonly PageRect[]): void;
   /** Removes the boxes; the overlay draws nothing any more. */
   dispose(): void;
-}
-
-/**
- * A choice offered when exporting a PDF (a checkbox next to "Download"; `exportPdf(options)` for hosts), e.g.
- * whether the PDF includes the comments. Each option changes what is compiled, never the documents. Options are
- * checkboxes for now; a later `choices?: { value, label }[]` would make `default` and `value` one of them.
- */
-export interface PdfExportOption {
-  /** `<extension>.<name>`, e.g. `comments.include`: the key in `exportPdf(options)` and in what is remembered. */
-  readonly id: string;
-  /** The checkbox's label ("Include comments"). */
-  readonly label: string;
-  /** A longer explanation, shown as the checkbox's tooltip. */
-  readonly description?: string;
-  /** Its value until someone chooses otherwise. */
-  readonly default: boolean;
-  /**
-   * What to compile with this option set to `value`, from what the options before it made (see
-   * `PreviewContributions.registerPdfExportOption` for the order). Called for every option, also when it is off.
-   */
-  apply(entry: PdfEntry, value: boolean): PdfEntry;
 }
 
 /**

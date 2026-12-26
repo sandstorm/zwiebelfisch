@@ -1,4 +1,5 @@
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { PDF_EXPORT } from '../pdf-export/pdf-export-api';
 import css from './comments.css?inline';
 import { registerIncludeComments, registerShowComments } from './preview/preview';
 import { registerCommentButtons, registerMarginNotes } from './visual-editor/margin-notes';
@@ -14,7 +15,7 @@ import { ADD_COMMENT, registerAddComment } from './window/window';
  * - in the Visual editor, a note's thread in a card floating at its marker; replies are signed as the window's
  *   `user`, and only own messages can be edited
  * - the notes in search everywhere (prefix `!`)
- * - the PDF export option `comments.include` (default off) and the view option `comments.show` (default on, preview only)
+ * - the PDF export option `comments.include` (default off; with the pdf-export extension) and the view option `comments.show` (default on, preview only)
  */
 export function comments(): Extension {
   return {
@@ -25,7 +26,7 @@ export function comments(): Extension {
     },
     activate(context) {
       context.subscriptions.push(context.window.registerStyleSheet(css));
-      const { project, window, preview, visualEditor, subscriptions } = context;
+      const { project, extensions, window, preview, visualEditor, subscriptions } = context;
       const notes = registerNoteCards(visualEditor, {
         get user() {
           return window.user;
@@ -36,10 +37,11 @@ export function comments(): Extension {
         registerCommentButtons(window, ADD_COMMENT),
         notes,
         registerAddComment(context, notes),
-        registerIncludeComments(preview, project),
         registerShowComments(preview, project),
         window.registerSearchProvider(commentSearch(context, notes)),
       );
+      const pdfExport = extensions.getExtension(PDF_EXPORT);
+      if (pdfExport) subscriptions.push(registerIncludeComments(pdfExport.exports, project));
     },
   };
 }

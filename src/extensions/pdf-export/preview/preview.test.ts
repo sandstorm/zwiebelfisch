@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Tests for preview.ts: "Download PDF" and its options popover.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PdfExportOption } from '../../../hosts/preview/preview';
+import type { PdfExportOption } from '../pdf-export-api';
 import type { Memento } from '../../../hosts/extension-host/extension-host';
 import { PdfDownload, type PdfDownloads, type PdfMessages } from './preview';
 

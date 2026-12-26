@@ -1,7 +1,7 @@
 // The package's public API, and the only file that re-exports. Used by:
 // - pages, through createEditor or <zwiebelfisch-editor> (registered on import)
 // - outside extensions, which import only the types they implement or declare; everything else they reach through
-//   their ExtensionContext
+//   their ExtensionContext, a built-in extension's API by its id (`extensions.getExtension(PDF_EXPORT)`)
 import { defineEditorElement } from './editor-element/editor-element';
 
 export { createEditor, type Editor, type EditorOptions } from './editor/editor';
@@ -13,7 +13,8 @@ export type { User } from './core/user/user';
 export { type ElementLocation, HTML_ELEMENT_ATTRIBUTE, type HtmlFile, PageIndex, type PdfEntry, Pt } from './core/typst-engine/typst-engine';
 export { Disposable } from './core/disposable/disposable';
 export { EventEmitter, type Event } from './core/event-emitter/event-emitter';
-export type { ExtensionContext, ExtensionContributions, Memento, Extension } from './hosts/extension-host/extension-host';
+export { extensionId, type ActivatedExtension, type ExtensionContext, type ExtensionContributions, type ExtensionId, type Extensions, type Memento, type Extension } from './hosts/extension-host/extension-host';
+export { PDF_EXPORT, type PdfExportApi, type PdfExportOption } from './extensions/pdf-export/pdf-export-api';
 export type { Command, Commands, MenuContext, MenuItem } from './hosts/commands/commands';
 export type {
   EditorDocument,
@@ -56,7 +57,6 @@ export type {
 export type { ConfigurationChangeEvent, ConfigurationProperty, Settings, Workspace, WorkspaceConfiguration } from './hosts/extension-host/workspace/workspace';
 export type {
   HtmlBundle,
-  PdfExportOption,
   PreviewContributions,
   PreviewEntry,
   PreviewMenuContext,

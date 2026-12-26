@@ -19,11 +19,11 @@ Rules for anyone changing the code, people and coding agents alike. *THIS CHAPTE
 - *Imports go down only* (`eslint.config.js`, `layers`): `editor/`, `editor-element/` → `extensions/<name>/` → its `model/` → `core/`; `hosts/` → `core/`. No cycles.
 - *`core/` and `model/` have no DOM,* no editor library, no Yjs. The line between model and view is the DOM.
 - *Hosts keep only mechanism.* For each host member ask: mechanism, or one feature's policy? Policy is an extension.
-- *Extensions never depend on each other:* no imports, no shared services, no calling each other's commands, no relying on each other's schema names. A host offers a generic point; the consumer reads every contribution. Another extension's schema names are read only as data, guarded (`schema.nodes.x`, `editor.can()`).
+- *Extensions reach each other through contracts only:* `extensions.getExtension` in `activate`, with the id and types of the other's `<name>-api.ts` (@architecture-extensions-others). No other imports, no calling each other's commands, no relying on each other's schema names. What only one extension reads is its API, not a host's point. Another extension's schema names are read only as data, guarded (`schema.nodes.x`, `editor.can()`).
 
 == Modules and files <architecture-conventions-modules>
 
-- *A module* is `core/<name>/`, `hosts/<name>/`, `extensions/<name>/`, `editor/`, `editor-element/` or `testing/`. From outside, import only its *entry* `<name>.ts`.
+- *A module* is `core/<name>/`, `hosts/<name>/`, `extensions/<name>/`, `editor/`, `editor-element/` or `testing/`. From outside, import only its *entry* `<name>.ts`, of an extension its contract `<name>-api.ts` (which imports no extension).
 - *A host's entry is its contract:* interfaces first, re-exports of its implementation (`<name>-impl.ts`) and helpers (`<name>-helpers.ts`) at the bottom. `<name>-impl.ts` starts with `See <Contract> in <name>.ts`.
 - *Sub-modules* are listed in `subModules` (`eslint.config.js`), entry `<sub>/<sub>.ts`. Other subfolders (`model/`, `visual-editor/`, `worker/`) have no entry.
 - *About 3 source files* at a module's top level; more get subfolders named after a concept. Never `utils/`, `helpers/`, `shared/`, `impl/`, `services/`.

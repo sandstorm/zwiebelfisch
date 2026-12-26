@@ -56,6 +56,30 @@ createEditor(element, {
 
 *Folder:* `<name>.ts` (the factory and `activate`), `<name>.css`, `model/` and one folder per host it contributes to, e.g. (`visual-editor/`, `source-editor/`, `preview/`, `window/`).
 
+== Using another extension <architecture-extensions-others>
+
+An extension offers others an API: what its `activate` returns. The types and the id are its contract, `<name>-api.ts`, the only file of it that others import. A host page's extension imports them from `zwiebelfisch`.
+
+```ts
+// pdf-export-api.ts
+export const PDF_EXPORT = extensionId<PdfExportApi>('pdf-export');
+export interface PdfExportApi {
+  registerOption(option: PdfExportOption): Disposable;
+}
+
+// comments.ts
+activate({ extensions, project, subscriptions }) {
+  const pdfExport = extensions.getExtension(PDF_EXPORT);
+  if (pdfExport) subscriptions.push(
+    pdfExport.exports.registerOption(includeComments(project)));
+}
+```
+
+- *It may be missing:* a host page can leave out any built-in. `getExtension` then gives `undefined`, and the extension works without it.
+- *The order of the list does not matter:* an extension not yet activated is activated by the lookup. Two that need each other are an error naming both.
+- *Only directly in `activate`,* not in a callback or a helper (`local/extension-lookup`; later calls throw). Needed later: keep what it gave.
+- *A host's point or an extension's API?* What the host owns (a place in the window, the text, the files, the compiler) is a point of the host. What only one extension reads is that extension's API.
+
 == Settings <architecture-extensions-settings>
 
 A setting is a `ConfigurationProperty` in `contributes.configuration`.
@@ -89,7 +113,8 @@ activate({ workspace, subscriptions }) {
   [`scm`], [`hosts/scm`], [`registerSourceControl` (with an optional `quickDiffProvider` and `historyProvider`)],
   [`visualEditor`], [`hosts/visual-editor`], [`registerNode`, `registerMark`, `registerTiptapExtension`, `registerSubmenu`, `registerFloatingBar`, `registerCompletionItemProvider`, `registerHighlightProvider`, `registerRawBoxRenderer`, `registerRawBoxBehavior`],
   [`sourceEditor`], [`hosts/source-editor`], [`registerCodeMirrorExtension`],
-  [`preview`], [`hosts/preview`], [`registerViewOption`, `registerPdfExportOption`, `registerRenderer`, `registerPaneOverlay`, `createPageOverlay`],
+  [`preview`], [`hosts/preview`], [`registerViewOption`, `registerRenderer`, `registerPaneOverlay`, `createPageOverlay`],
+  [`extensions`], [`hosts/extension-host`], [`getExtension`: another extension's API (@architecture-extensions-others)],
   [`project`], [`core/project`], [the files, read only: `paths`, `document` (a `TypstDocument`), `content`, `main`, `onDidChangeFile`; changes go through `workspace.applyEdit`],
   [`subscriptions`], [`hosts/extension-host`], [what the extension pushes here is disposed with the widget, last first],
   [`globalState`], [`hosts/extension-host`], [values kept per viewer (`localStorage`), scoped by the extension's id: `get`, `update`],
@@ -681,11 +706,12 @@ activate({ preview, subscriptions }) {
 
 == PDF export options <architecture-extensions-pdf-options>
 
-`preview.registerPdfExportOption(option)`: a checkbox in the "Download PDF" popover; `apply` changes the sources the PDF is compiled from.
+`registerOption(option)` of the `pdf-export` extension: a checkbox in the "Download PDF" popover; `apply` changes the sources the PDF is compiled from.
 
 ```ts
-activate({ preview, project, subscriptions }) {
-  subscriptions.push(preview.registerPdfExportOption({
+activate({ extensions, project, subscriptions }) {
+  const pdfExport = extensions.getExtension(PDF_EXPORT);
+  if (pdfExport) subscriptions.push(pdfExport.exports.registerOption({
     id: 'comments.include', label: 'Include comments', default: false,
     apply: (entry, include) => (include ? entry : withoutComments(project, entry)),
   }));

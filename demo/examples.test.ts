@@ -93,7 +93,7 @@ describe('demo examples', () => {
     const preview = { registerViewOption: (option: PreviewViewOption) => (options.push(option), new Disposable(() => {})) };
     // what else the extension registers (the Visual editor's, the workbench's) is not looked at
     const ignored: object = new Proxy(() => ignored, { get: (_, key) => (key === 'then' ? undefined : ignored) });
-    const context = new Proxy({ preview: { ...preview, registerPdfExportOption: ignored }, project: new Project(ProjectPath.of('/main.typ'), files), subscriptions: [] }, {
+    const context = new Proxy({ preview, project: new Project(ProjectPath.of('/main.typ'), files), subscriptions: [] }, {
       get: (target, key) => (key in target ? target[key as keyof typeof target] : ignored),
     });
     comments().activate(context as unknown as ExtensionContext);

@@ -5,6 +5,7 @@ import tseslint from 'typescript-eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
 import dependencies from './eslint-rules/dependencies.js';
 import entryImports from './eslint-rules/entry-imports.js';
+import extensionLookup from './eslint-rules/extension-lookup.js';
 import noReExports from './eslint-rules/no-re-exports.js';
 
 /** DOM globals core/ and model/ folders must not use, as values (no-restricted-globals) or types (no-restricted-types). */
@@ -45,8 +46,13 @@ export const layers = [
   },
   {
     importers: '^src/extensions/([^/]+)/',
-    forbidden: '^src/extensions/(?!$1/)',
-    message: 'extensions never import each other: they meet through core models or a generic host contribution point.',
+    forbidden: '^src/extensions/(?!$1/|([^/]+)/\\1-api\\.ts$)',
+    message: 'an extension imports of another one only its contract, extensions/<name>/<name>-api.ts.',
+  },
+  {
+    importers: '^src/extensions/([^/]+)/\\1-api\\.ts$',
+    forbidden: '^src/extensions/',
+    message: "an extension's contract (<name>-api.ts) imports no extension, its own neither: whoever imports it gets no code of it.",
   },
   {
     importers: '^src/extensions/([^/]+)/model/',
@@ -55,7 +61,7 @@ export const layers = [
   },
   {
     importers: '^src/extensions/[^/]+/model/',
-    forbidden: '^src/(hosts|editor|editor-element)/',
+    forbidden: '^src/(hosts|editor|editor-element)/|-api\\.ts$',
     message: "model/ builds on core/ only: hosts are views (the extension's view folders use them).",
   },
   {
@@ -87,6 +93,8 @@ export const boundaries = {
   groupingFolders: ['core', 'extensions', 'hosts'],
   // folders inside a module that are modules of their own (entry `<folder>/<name>.ts`)
   subModules: ['hosts/visual-editor/typst-conversion', 'hosts/extension-host/workspace', 'editor/widget'],
+  // whose modules may have a second entry, their contract for the others `<name>-api.ts`
+  contractFolders: ['extensions'],
   exceptions: [],
 };
 
@@ -108,7 +116,7 @@ export default tseslint.config(
     // Module boundaries under src/: imports into a module go to its entry file (eslint-rules/entry-imports.js); no
     // re-exports (eslint-rules/no-re-exports.js).
     files: ['**/*.ts'],
-    plugins: { local: { rules: { 'entry-imports': entryImports, 'no-re-exports': noReExports, dependencies } } },
+    plugins: { local: { rules: { 'entry-imports': entryImports, 'extension-lookup': extensionLookup, 'no-re-exports': noReExports, dependencies } } },
     rules: { 'local/entry-imports': ['error', boundaries], 'local/no-re-exports': 'error' },
   },
   {
@@ -133,6 +141,13 @@ export default tseslint.config(
     // Layers: which folders may import which (the list `layers` above).
     files: ['**/*.ts'],
     rules: { 'local/dependencies': ['error', { rules: layers }] },
+  },
+  {
+    // Other extensions are looked up directly in `activate` only (eslint-rules/extension-lookup.js). The devtools pass
+    // the lookup on to each extension they record.
+    files: ['src/extensions/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/extensions/devtools/recording/contributions.ts'],
+    rules: { 'local/extension-lookup': 'error' },
   },
   {
     // Names of the Typst grammar's nodes come from `TypstNode` (core/typst-syntax): a mistyped string would never match.

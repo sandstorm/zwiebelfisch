@@ -1,8 +1,10 @@
+import { Disposable } from '../../core/disposable/disposable';
 import { ProjectPath } from '../../core/paths/paths';
 import type { Project } from '../../core/project/project';
 import type { TypstDiagnostic, PdfEntry } from '../../core/typst-engine/typst-engine';
-import type { PdfExportOption, PreviewContributions } from '../../hosts/preview/preview';
+import type { PreviewContributions } from '../../hosts/preview/preview';
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { PDF_EXPORT, type PdfExportApi, type PdfExportOption } from './pdf-export-api';
 import css from './pdf-export.css?inline';
 import { COMMAND, PdfDownload } from './preview/preview';
 
@@ -11,14 +13,15 @@ import { COMMAND, PdfDownload } from './preview/preview';
  * - hosts, through the command `pdfExport.export(options?: Record<string, boolean>): Promise<Blob>`
  * - users, through "Download PDF" in the preview's toolbar (menu `preview/toolbar`, group `4_export`, the command
  *   `pdfExport.download`), while the setting `pdfExport.download` is on (the default); disabled while it makes a PDF
+ * - other extensions, which add export options (`PdfExportApi`)
  *
  * The PDF is the project as it is now, with the export options set by id and the others at their default. A document
  * with errors gives no PDF: the command rejects with the errors, also for an unknown option. "Download PDF" opens a
  * popover with a checkbox per export option, remembered for this viewer.
  */
-export function pdfExport(): Extension {
+export function pdfExport(): Extension<PdfExportApi> {
   return {
-    id: 'pdf-export',
+    id: PDF_EXPORT,
     contributes: {
       configuration: {
         properties: {
@@ -47,6 +50,7 @@ export function pdfExport(): Extension {
           enabled: () => !download.busy,
         }),
       );
+      return { registerOption: (option) => pdfs.registerOption(option) };
     },
   };
 }
@@ -57,14 +61,23 @@ export function pdfExport(): Extension {
  * saying so, never an older PDF.
  */
 class PdfExport {
+  readonly #options = new Set<PdfExportOption>();
+
   constructor(
     private readonly project: Project,
-    private readonly preview: Pick<PreviewContributions, 'exportPdf' | 'pdfExportOptions'>,
+    private readonly preview: Pick<PreviewContributions, 'exportPdf'>,
   ) {}
 
   /** The options an export offers, in the order they are applied. */
   options(): readonly PdfExportOption[] {
-    return this.preview.pdfExportOptions();
+    return [...this.#options];
+  }
+
+  /** See PdfExportApi. */
+  registerOption(option: PdfExportOption): Disposable {
+    if (this.options().some((other) => other.id === option.id)) throw new Error(`PDF export option '${option.id}' is already registered`);
+    this.#options.add(option);
+    return new Disposable(() => this.#options.delete(option));
   }
 
   /** The PDF with the options set as in `values` (by id), the others at their default. Rejects for an unknown id. */

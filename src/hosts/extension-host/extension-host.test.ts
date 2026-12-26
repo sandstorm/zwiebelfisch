@@ -2,7 +2,7 @@
 // Tests for extension-host.ts: activation, the declarations reaching the hosts, the mementos.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Disposable } from '../../core/disposable/disposable';
-import { type Extension, type ExtensionContext, ExtensionHost, type ExtensionHostOptions, StorageMemento } from './extension-host';
+import { type Extension, type ExtensionContext, ExtensionHost, type ExtensionHostOptions, extensionId, StorageMemento } from './extension-host';
 
 afterEach(() => {
   sessionStorage.clear();
@@ -22,7 +22,7 @@ function hosts() {
 
 const shared = hosts() as unknown as ExtensionHostOptions;
 
-function extension(id: string, activate: (context: ExtensionContext) => void): Extension {
+function extension(id: string, activate: (context: ExtensionContext) => unknown): Extension {
   return { id, activate };
 }
 
@@ -77,6 +77,46 @@ describe('ExtensionHost', () => {
     expect(states.b.globalState.get('k')).toBeUndefined();
     expect(localStorage.getItem('zwf:global:a:k')).toBe('1');
     expect(sessionStorage.getItem('zwf:/main.typ:a:k')).toBe('2');
+  });
+});
+
+describe('ExtensionHost: extensions.getExtension', () => {
+  const COUNTER = extensionId<{ count(): number }>('counter');
+
+  it('gives the API of an extension later in the list, activated once and disposed after the one that asked', () => {
+    const order: string[] = [];
+    const host = new ExtensionHost(shared);
+    host.activate([
+      extension('asking', ({ extensions, subscriptions }) => {
+        subscriptions.push(new Disposable(() => order.push('dispose asking')));
+        const counter = extensions.getExtension(COUNTER);
+        order.push(`${counter?.id} ${counter?.exports.count()}`);
+      }),
+      extension('counter', ({ subscriptions }) => {
+        order.push('activate counter');
+        subscriptions.push(new Disposable(() => order.push('dispose counter')));
+        return { count: () => 3 };
+      }),
+    ]);
+    host.dispose();
+    expect(order).toEqual(['activate counter', 'counter 3', 'dispose asking', 'dispose counter']);
+  });
+
+  it('gives undefined for an extension the widget runs without', () => {
+    let found: unknown = 'not asked';
+    new ExtensionHost(shared).activate([extension('asking', ({ extensions }) => (found = extensions.getExtension(COUNTER)))]);
+    expect(found).toBeUndefined();
+  });
+
+  it('refuses extensions that need each other, naming them', () => {
+    const asks = (id: string, other: string) => extension(id, ({ extensions }) => extensions.getExtension(extensionId(other)));
+    expect(() => new ExtensionHost(shared).activate([asks('x', 'a'), asks('a', 'b'), asks('b', 'a')])).toThrow('Extensions need each other: a → b → a');
+  });
+
+  it('refuses a lookup after activation', () => {
+    let later: ExtensionContext | undefined;
+    new ExtensionHost(shared).activate([extension('asking', (context) => (later = context)), extension('counter', () => ({ count: () => 3 }))]);
+    expect(() => later!.extensions.getExtension(COUNTER)).toThrow('Extension asking looks up counter after its activation');
   });
 });
 

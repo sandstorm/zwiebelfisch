@@ -1,6 +1,6 @@
 // What the pdf-export extension adds to the preview: "Download PDF" and its options popover (PdfDownload).
 // See pdfExport in ../pdf-export.ts.
-import type { PdfExportOption } from '../../../hosts/preview/preview';
+import type { PdfExportOption } from '../pdf-export-api';
 import type { WindowApi } from '../../../hosts/window/window';
 import type { Memento } from '../../../hosts/extension-host/extension-host';
 

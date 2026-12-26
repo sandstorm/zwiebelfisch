@@ -1,6 +1,6 @@
 // Tests for contributions.ts.
 import { describe, expect, it } from 'vitest';
-import type { ExtensionContext, Extension } from '../../../hosts/extension-host/extension-host';
+import { type ExtensionContext, type Extension, extensionId } from '../../../hosts/extension-host/extension-host';
 import { ContributionLog } from './contributions';
 
 /** A namespace as the hosts make them: a class with private state and a getter. */
@@ -51,6 +51,18 @@ describe('ContributionLog', () => {
     expect(command.arguments).toBe('["files.newFile", ƒ]');
     // the extension's line that registered it
     expect(command.location).toMatch(/contributions\.test\.ts:\d+:\d+$/);
+  });
+
+  it("records what is registered with another extension's API, under that extension's id, and passes on what `activate` returns", () => {
+    const log = new ContributionLog();
+    const options: string[] = [];
+    const api = { registerOption: (option: { id: string }) => (options.push(option.id), { dispose: () => options.pop() }) };
+    const pdf = log.instrument({ id: 'pdf', activate: () => api });
+    const given = { ...context(new Commands()), extensions: { getExtension: () => ({ id: 'pdf', exports: pdf.activate(context(new Commands())) }) } } as unknown as ExtensionContext;
+    const PDF = extensionId<typeof api>('pdf');
+    log.instrument({ id: 'comments', activate: ({ extensions }) => extensions.getExtension(PDF)?.exports.registerOption({ id: 'comments.include' }) }).activate(given);
+    expect(options).toEqual(['comments.include']);
+    expect(log.byExtension().get('comments')!.map(({ point, title }) => [point, title])).toEqual([['pdf.registerOption', 'comments.include']]);
   });
 
   it('passes everything through: results, other methods and getters of class instances, other context members', () => {

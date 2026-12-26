@@ -187,7 +187,7 @@ function contributions(options: TestEditorOptions): VisualEditorHost {
  * `options`: a project of `TEST_DOCUMENT_PATH` and `options.files`, a preview with `options.preview`'s snippets,
  * the window's `options.prompts` (default: every question cancelled) and `options.applyEdit`, real commands (with the
  * extensions' declared keys) and menus (the Visual editor's toolbar shows them).
- * The languages are a real registry (the clipboard's paste edits take part in a paste); other registrations than the
+ * Looking up another extension finds none. The languages are a real registry (the clipboard's paste edits take part in a paste); other registrations than the
  * Visual editor's (style sheets, editors, search providers, CodeMirror extensions) are accepted and ignored.
  */
 function activate(contributions: readonly Extension[], options: TestEditorOptions = {}): VisualEditorHost {
@@ -195,7 +195,7 @@ function activate(contributions: readonly Extension[], options: TestEditorOption
   const { registerMenuItem, getMenuItems, onDidChangeMenu } = menus;
   const own = testContext(options);
   const window = { ...own.window, registerMenuItem, getMenuItems, onDidChangeMenu, registerStyleSheet: ignored, open: () => {} };
-  const context = { visualEditor, subscriptions: [], ...own, window, commands };
+  const context = { visualEditor, subscriptions: [], extensions: { getExtension: () => undefined }, ...own, window, commands };
   for (const contribution of contributions) {
     commands.declareCommands(contribution.contributes?.commands);
     menus.declareCommands(contribution.contributes?.commands);

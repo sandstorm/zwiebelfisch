@@ -8,7 +8,8 @@ import { ProjectPath } from '../../../core/paths/paths';
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 import { type FontInfo, type PdfEntry, createEngine } from '../../../core/typst-engine/typst-engine';
 import { type PackageEngine, withPackages } from '../../../core/typst-packages/typst-packages';
-import type { PdfExportOption, PreviewEntry, PreviewViewOption } from '../../../hosts/preview/preview';
+import type { PreviewEntry, PreviewViewOption } from '../../../hosts/preview/preview';
+import type { PdfExportOption } from '../../pdf-export/pdf-export-api';
 import { registerIncludeComments, registerShowComments } from './preview';
 
 const path = ProjectPath.of;
@@ -19,7 +20,7 @@ function setup(files: Record<string, string | Uint8Array> = { '/main.typ': NOTED
   const project = new Project(path('/main.typ'), files);
   const options: PdfExportOption[] = [];
   const registration = registerIncludeComments(
-    { registerPdfExportOption: (option) => (options.push(option), new Disposable(() => options.splice(options.indexOf(option), 1))) },
+    { registerOption: (option) => (options.push(option), new Disposable(() => options.splice(options.indexOf(option), 1))) },
     project,
   );
   return { project, option: options[0], options, registration };

@@ -17,7 +17,6 @@ import { NO_MENUS, PreviewToolbar, type PreviewMenus } from './toolbar/toolbar';
 import type {
   EngineCrash,
   LoadEvent,
-  PdfExportOption,
   PreviewContributions,
   PreviewEntry,
   PreviewOutput,
@@ -40,7 +39,7 @@ import css from './preview.css?inline';
  * The widget (editor/widget) makes it the right side's panel and gives it the project's files on every change. It compiles whether
  * shown or not, so diagnostics, snippets and clicks always belong to the newest files. Extensions add through
  * `PreviewContributions`:
- * - PDF export options and view options
+ * - view options
  * - other renderers than the pages (the HTML preview)
  * - page overlays: boxes drawn over the pages (the click outline, the selection shading)
  * - pane overlays over the whole pane (the loading note), told by load and crash events
@@ -60,8 +59,6 @@ export class Preview implements PreviewContributions {
   private readonly compiles: LatestOnly<Compile>;
   private readonly reveals: LatestOnly<Reveal>;
   private readonly resizeObserver: ResizeObserver | null;
-  /** The PDF export options, in registration order. */
-  private readonly exportOptions: PdfExportOption[] = [];
   /** The view options, in registration order. */
   private readonly registeredViewOptions: PreviewViewOption[] = [];
   /** The renderers registered besides the built-in pages, in registration order. */
@@ -260,19 +257,6 @@ export class Preview implements PreviewContributions {
   get visiblePage(): VisiblePage {
     const rects = this.list.elements().map(measure);
     return { index: mostVisible(rects, measure(this.scroller)), count: rects.length };
-  }
-
-  registerPdfExportOption(option: PdfExportOption): Disposable {
-    if (this.exportOptions.some((other) => other.id === option.id)) throw new Error(`PDF export option '${option.id}' is already registered`);
-    this.exportOptions.push(option);
-    return new Disposable(() => {
-      const index = this.exportOptions.indexOf(option);
-      if (index >= 0) this.exportOptions.splice(index, 1);
-    });
-  }
-
-  pdfExportOptions(): readonly PdfExportOption[] {
-    return [...this.exportOptions];
   }
 
   registerViewOption(option: PreviewViewOption): Disposable {

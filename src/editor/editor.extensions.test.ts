@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { ProjectPath } from '../core/paths/paths';
 import { type PageRect, type TypstDiagnostic, PageIndex, Pt } from '../core/typst-engine/typst-engine';
-import type { PageClick, PdfExportOption, PreviewMenuContext, PreviewViewOption } from '../hosts/preview/preview';
+import type { PageClick, PreviewMenuContext, PreviewViewOption } from '../hosts/preview/preview';
 import type { MenuItem } from '../hosts/commands/commands';
 import type { Disposable } from '../core/disposable/disposable';
 import { EventEmitter } from '../core/event-emitter/event-emitter';
@@ -25,7 +25,6 @@ const exportPdf = vi.fn(async () => ({ pdf: new Uint8Array([37, 80, 68, 70]), di
 interface FakePreview {
   /** What the widget made it with: its toolbar's menus. */
   options: { menus: { getMenuItems(menuId: string, context: PreviewMenuContext): readonly MenuItem<PreviewMenuContext>[] } };
-  pdfOptions: PdfExportOption[];
   revealed: [string, SourceRange][];
   /** Every `boxesFor(path, ranges)` (the text left out). */
   lookedUp: [string, readonly SourceRange[]][];
@@ -54,7 +53,6 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => {
       onDidCrash = () => ({ dispose() {} });
       isEmpty = true;
       registerPaneOverlay = () => ({ dispose() {} });
-      readonly pdfOptions: unknown[] = [];
       readonly revealed: unknown[] = [];
       readonly lookedUp: unknown[] = [];
       readonly #overlays = new Map<string, readonly unknown[]>();
@@ -101,8 +99,6 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => {
       scale = 1;
       visiblePage = { index: 0, count: 0 };
       onDidChangeView = () => new Disposable(() => {});
-      registerPdfExportOption = registry(this.pdfOptions);
-      pdfExportOptions = () => this.pdfOptions;
       readonly #viewOptions: PreviewViewOption[] = [];
       readonly #viewOptionsChanged = new EventEmitter<void>();
       readonly onDidChangeViewOptions = this.#viewOptionsChanged.event;
@@ -610,12 +606,16 @@ describe('the built-in extensions', () => {
   });
 
   it('exports the PDF through the pdf-export extension, with the options other extensions register', async () => {
-    const { editor, preview } = setup({ source: '= Hi' });
-    expect(preview.pdfOptions.map((option) => option.id)).toEqual(['comments.include']);
+    const { editor } = setup({ source: '= Hi' });
     const blob = await editor.executeCommand<Blob>('pdfExport.export', { 'comments.include': true });
     expect(blob.type).toBe('application/pdf');
     expect(exportPdf).toHaveBeenCalledWith({ main: '/main.typ', sources: {} });
     await expect(editor.executeCommand('pdfExport.export', { nope: true })).rejects.toThrow('Unknown PDF export option: nope');
+  });
+
+  it('runs the comments without the pdf-export extension: no export, and no option for it', async () => {
+    const { editor } = setup({ source: '= Hi', extensions: (builtins) => builtins.filter((extension) => extension.id !== 'pdf-export') });
+    await expect(editor.executeCommand('pdfExport.export')).rejects.toThrow();
   });
 
   it("runs the host's own extensions with the built-ins, with their settings, and leaves out built-ins by id", async () => {

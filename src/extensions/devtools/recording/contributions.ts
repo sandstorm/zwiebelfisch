@@ -1,13 +1,14 @@
 // What each extension contributes, recorded as it activates (and later). See devtools in ../devtools.ts.
 import { EventEmitter, type Event } from '../../../core/event-emitter/event-emitter';
-import type { ExtensionContext, Extension } from '../../../hosts/extension-host/extension-host';
+import type { ExtensionContext, Extension, ExtensionId, Extensions } from '../../../hosts/extension-host/extension-host';
 import { describeContribution, describeSetting, type Description } from './contribution-points';
 import { formatValue } from '../model/describe';
 
 /**
  * The contributions of the extensions it `instrument`s, in the order they were made: every `register…` call on their
  * contexts' namespaces and the settings and keys they declare, each described in its point's terms, with where it was
- * made and whether it was disposed since. Instrumenting wraps an extension's `activate`; nothing else changes for the
+ * made and whether it was disposed since. So are those made with another extension's API (`pdf-export.registerOption`).
+ * Instrumenting wraps an extension's `activate`; nothing else changes for the
  * extension.
  */
 export class ContributionLog {
@@ -17,7 +18,7 @@ export class ContributionLog {
   readonly onDidChange: Event<void> = this.#changed.event;
 
   /** `extension`, recording what it declares and registers. */
-  instrument(extension: Extension): Extension {
+  instrument<Api>(extension: Extension<Api>): Extension<Api> {
     return {
       id: extension.id,
       contributes: extension.contributes,
@@ -40,7 +41,7 @@ export class ContributionLog {
           };
         };
         try {
-          extension.activate(recordingContext(context, record));
+          return extension.activate(recordingContext(context, record));
         } finally {
           activating = false;
         }
@@ -93,7 +94,17 @@ type Recorder = (point: string, args: readonly unknown[], location: string | und
 /** `context` with each namespace that has `register…` methods replaced by a recording proxy. */
 function recordingContext(context: ExtensionContext, record: Recorder): ExtensionContext {
   const entries = Object.entries(context).map(([key, value]) => [key, isNamespace(value) ? recordingNamespace(key, value, record) : value]);
-  return Object.fromEntries(entries) as ExtensionContext;
+  return { ...Object.fromEntries(entries), extensions: recordingExtensions(context, record) } as ExtensionContext;
+}
+
+/** `context.extensions`, recording what is registered with the APIs it gives, under the id of their extension. */
+function recordingExtensions(context: ExtensionContext, record: Recorder): Extensions {
+  return {
+    getExtension<Api>(id: ExtensionId<Api>) {
+      const found = context.extensions.getExtension(id);
+      return found && isNamespace(found.exports) ? { ...found, exports: recordingNamespace(id, found.exports, record) as Api } : found;
+    },
+  };
 }
 
 /** Whether `value` is an object with `register…` methods (own or inherited), found without calling any getter. */

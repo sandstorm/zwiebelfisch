@@ -24,8 +24,6 @@ vi.mock('../src/hosts/preview/preview', async (importOriginal) => ({
     scale = 1;
     visiblePage = { index: 0, count: 0 };
     onDidChangeView = () => ({ dispose() {} });
-    registerPdfExportOption = () => ({ dispose() {} });
-    pdfExportOptions = () => [];
     registerViewOption = () => ({ dispose() {} });
     viewOptions = () => [];
     onDidChangeViewOptions = () => ({ dispose() {} });
