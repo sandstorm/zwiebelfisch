@@ -2,6 +2,7 @@ import { ProjectPath } from '../../core/paths/paths';
 import { quote } from '../../core/typst-syntax/typst-syntax';
 import type { DocumentDropEditProvider } from '../../hosts/languages/languages';
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { HELP } from '../help/help-api';
 import { pathCompletion } from './source-editor/path-completion';
 import { typstSyntax } from './source-editor/typst-syntax';
 import { TYPST_HELP } from './window/typst-help';
@@ -19,13 +20,14 @@ import { TYPST_HELP } from './window/typst-help';
 export function typstLanguage(): Extension {
   return {
     id: 'typst-language',
-    activate({ sourceEditor, languages, project, subscriptions }) {
+    activate({ extensions, sourceEditor, languages, project, subscriptions }) {
       subscriptions.push(
         sourceEditor.registerCodeMirrorExtension({ language: 'typst' }, typstSyntax()),
         sourceEditor.registerCodeMirrorExtension({ language: 'typst' }, (editor) => pathCompletion(() => project.paths(), () => editor.path())),
-        languages.registerHelpSheet({ language: 'typst' }, TYPST_HELP),
         languages.registerDocumentDropEditProvider({ language: 'typst' }, includeDrops),
       );
+      const help = extensions.getExtension(HELP);
+      if (help) subscriptions.push(help.exports.registerSheet({ language: 'typst' }, TYPST_HELP));
     },
   };
 }

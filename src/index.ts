@@ -14,6 +14,8 @@ export { type ElementLocation, HTML_ELEMENT_ATTRIBUTE, type HtmlFile, PageIndex,
 export { Disposable } from './core/disposable/disposable';
 export { EventEmitter, type Event } from './core/event-emitter/event-emitter';
 export { extensionId, type ActivatedExtension, type ExtensionContext, type ExtensionContributions, type ExtensionId, type Extensions, type Memento, type Extension } from './hosts/extension-host/extension-host';
+export { HELP, type HelpApi, type HelpLink, type HelpRow, type HelpSection, type HelpSheet } from './extensions/help/help-api';
+export { IMPORTS, type ImportsApi, type ImportSource } from './extensions/imports/imports-api';
 export { PDF_EXPORT, type PdfExportApi, type PdfExportOption } from './extensions/pdf-export/pdf-export-api';
 export type { Command, Commands, MenuContext, MenuItem } from './hosts/commands/commands';
 export type {
@@ -46,10 +48,6 @@ export type {
   DocumentLink,
   DocumentLinkProvider,
   DocumentSelector,
-  HelpLink,
-  HelpRow,
-  HelpSection,
-  HelpSheet,
   LanguageContribution,
   Languages,
   TextDocument,

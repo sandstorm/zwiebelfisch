@@ -3,6 +3,7 @@ import { ProjectPath } from '../../core/paths/paths';
 import { findFilePaths } from '../../core/typst-syntax/typst-syntax';
 import type { DocumentDropEditProvider, DocumentLinkProvider } from '../../hosts/languages/languages';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
+import { HELP } from '../help/help-api';
 import css from './spreadsheets.css?inline';
 import { calculateSheetFigure, droppedSpreadsheet, firstSheet } from './model/sheet-figure';
 import { spreadsheetPath, typstPath } from './model/typst-file';
@@ -32,7 +33,7 @@ export function spreadsheets(): Extension {
       languages: [{ id: 'ironcalc', extensions: ['.ic'] }],
     },
     activate(context) {
-      const { project, commands, window, languages, subscriptions } = context;
+      const { project, extensions, commands, window, languages, subscriptions } = context;
       subscriptions.push(
         window.registerStyleSheet(css),
         window.registerEditorProvider(
@@ -48,11 +49,12 @@ export function spreadsheets(): Extension {
         ),
         commands.registerCommand(NEW_SPREADSHEET, (resource?: ProjectPath) => newSpreadsheet(context, resource)),
         window.registerMenuItem('files/new', { command: NEW_SPREADSHEET, group: 'navigation', order: 15, when: (menu) => !menu.folderIsReadonly }),
-        languages.registerHelpSheet({ language: 'ironcalc' }, SPREADSHEET_HELP),
         languages.registerDocumentLinkProvider({ language: 'typst' }, spreadsheetLinks(project), { priority: 110 }),
         languages.registerDocumentDropEditProvider({ language: 'typst' }, sheetDrops(project), { priority: 110 }),
         registerInsertSpreadsheet(context, async (fileName) => (await import('./window/workbook')).newWorkbook(fileName)),
       );
+      const help = extensions.getExtension(HELP);
+      if (help) subscriptions.push(help.exports.registerSheet({ language: 'ironcalc' }, SPREADSHEET_HELP));
     },
   };
 }

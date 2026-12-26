@@ -4,6 +4,7 @@ import type { LanguageContribution } from '../../hosts/languages/languages';
 import type { EditorProvider } from '../../hosts/window/window';
 import { FilePermission } from '../../hosts/extension-host/workspace/workspace';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
+import { HELP } from '../help/help-api';
 import css from './text-files.css?inline';
 import { BIBTEX_HELP } from './window/bibtex-help';
 import { TextFileEditor } from './window/text-file-editor';
@@ -24,13 +25,14 @@ export function textFiles(): Extension {
     id: 'text-files',
     contributes: { languages: TEXT_LANGUAGES },
     activate(context) {
-      const { project, window, languages, subscriptions } = context;
+      const { project, extensions, window, subscriptions } = context;
       subscriptions.push(
         window.registerStyleSheet(css),
         window.registerEditorProvider('textFiles.editor', textFileEditor(context), { filenamePattern: TEXT_FILES, displayName: 'Text', icon: TEXT_ICON }),
-        languages.registerHelpSheet({ language: 'bibtex' }, BIBTEX_HELP),
         window.registerSearchProvider(textSearch({ project, window, isTextFile: (path) => isTextFile(path) })),
       );
+      const help = extensions.getExtension(HELP);
+      if (help) subscriptions.push(help.exports.registerSheet({ language: 'bibtex' }, BIBTEX_HELP));
     },
   };
 }

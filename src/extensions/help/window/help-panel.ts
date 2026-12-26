@@ -1,5 +1,5 @@
 // The help panel's view. See help in ../help.ts.
-import type { HelpLink, HelpRow, HelpSheet } from '../../../hosts/languages/languages';
+import type { HelpLink, HelpRow, HelpSheet } from '../help-api';
 import type { MenuAnchor } from '../../../hosts/window/window';
 
 /**

@@ -109,7 +109,7 @@ activate({ workspace, subscriptions }) {
   [`commands`], [`hosts/commands`], [`registerCommand`; keys via `contributes.keybindings`],
   [`window`], [`hosts/window`], [`registerMenuItem`, `registerSidePanel`, `registerTitleBarItem`, `registerStatusBarItem`, `registerEditorProvider`, `registerFileDecorationProvider`, `registerSearchProvider`, `registerStyleSheet`, `registerEditorHeaderFooter`],
   [`workspace`], [`hosts/extension-host/workspace`], [`contributes.configuration`; `applyEdit`, `fs.stat`, `fs.readFile`, `registerFileSystemProvider`],
-  [`languages`], [`hosts/languages`], [`registerDocumentLinkProvider`, `registerDocumentDropEditProvider`, `registerDocumentPasteEditProvider`, `registerHelpSheet`, `registerImportSource`; languages via `contributes.languages`],
+  [`languages`], [`hosts/languages`], [`registerDocumentLinkProvider`, `registerDocumentDropEditProvider`, `registerDocumentPasteEditProvider`; languages via `contributes.languages`],
   [`scm`], [`hosts/scm`], [`registerSourceControl` (with an optional `quickDiffProvider` and `historyProvider`)],
   [`visualEditor`], [`hosts/visual-editor`], [`registerNode`, `registerMark`, `registerTiptapExtension`, `registerSubmenu`, `registerFloatingBar`, `registerCompletionItemProvider`, `registerHighlightProvider`, `registerRawBoxRenderer`, `registerRawBoxBehavior`],
   [`sourceEditor`], [`hosts/source-editor`], [`registerCodeMirrorExtension`],
@@ -499,11 +499,12 @@ activate({ languages, subscriptions }) {
 
 == Help sheets <architecture-extensions-help>
 
-`languages.registerHelpSheet(selector, sheet)`: a cheat sheet in the Help panel while a file of that language is shown. Plain data; a row drags into the text or inserts at the cursor.
+`registerSheet(filter, sheet)` of the `help` extension: a cheat sheet in the Help panel while a file of that language is shown. Plain data; a row drags into the text or inserts at the cursor.
 
 ```ts
-activate({ languages, subscriptions }) {
-  subscriptions.push(languages.registerHelpSheet({ language: 'typst' }, {
+activate({ extensions, subscriptions }) {
+  const help = extensions.getExtension(HELP);
+  if (help) subscriptions.push(help.exports.registerSheet({ language: 'typst' }, {
     title: 'Callouts',
     sections: [{
       title: 'Boxes',
@@ -515,11 +516,12 @@ activate({ languages, subscriptions }) {
 
 == Import sources <architecture-extensions-import-sources>
 
-`languages.registerImportSource(selector, { name, module })`: where a name comes from. Pasted text that uses the name gets the import (the `imports` extension), without knowing which extension declared it.
+`registerSource({ name, module })` of the `imports` extension: where a name comes from. Pasted Typst that uses the name gets the import, without knowing which extension declared it.
 
 ```ts
-activate({ languages, subscriptions }) {
-  subscriptions.push(languages.registerImportSource({ language: 'typst' },
+activate({ extensions, subscriptions }) {
+  const imports = extensions.getExtension(IMPORTS);
+  if (imports) subscriptions.push(imports.exports.registerSource(
     { name: 'mermaid', module: '@preview/merman:0.4.0' }));
 }
 ```

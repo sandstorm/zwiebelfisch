@@ -10,8 +10,6 @@ import type { Command } from '../commands/commands';
  * - document links, merged across providers (`provideDocumentLinks`), for whoever shows them
  * - drop edits: what a project file dropped into a text becomes
  * - paste edits: other ways a paste can go in, and what else it changes
- * - help sheets, for the help panel
- * - import sources: the modules the names of a construct come from
  *
  * The host knows no language itself: whoever hands a text over says its language (`languageId`), and extensions declare
  * which file endings are which language (`contributes.languages`).
@@ -41,21 +39,6 @@ export interface Languages {
    * widget's own: `typst` for `.typ`): the longest declared ending the name has, in any case. undefined: none.
    */
   getLanguageId(path: ProjectPath): string | undefined;
-  /**
-   * Adds `sheet` for the languages `selector` matches until disposed: the help panel shows it while a file in such a
-   * language is shown (no `language`: for every file).
-   */
-  registerHelpSheet(selector: DocumentSelector, sheet: HelpSheet): Disposable;
-  /** The help sheets for `languageId` (undefined: a file in no declared language), in registration order. */
-  getHelpSheets(languageId: string | undefined): readonly HelpSheet[];
-  /**
-   * Says where a name that texts of the languages `selector` matches use comes from, until disposed: `mermaid` from
-   * `@preview/merman:0.4.0`. An extension declares the names of its own constructs, so that whoever adds imports
-   * (pasted text that uses the name) knows them without knowing the extension.
-   */
-  registerImportSource(selector: DocumentSelector, source: ImportSource): Disposable;
-  /** The import sources of `languageId`, in registration order. */
-  provideImportSources(languageId: string): readonly ImportSource[];
   /**
    * Takes part in every copy from and paste into the documents `selector` matches until disposed, wherever an editor
    * runs the providers (the clipboard extension: the Visual and the Source editors, which offer the edits, ask every
@@ -113,50 +96,12 @@ export interface DocumentPasteEdit {
   readonly yieldTo?: readonly string[];
 }
 
-/** A name and the module it is imported from (`mermaid`, `@preview/merman:0.4.0`). */
-export interface ImportSource {
-  readonly name: string;
-  /** The module as an import writes it: a package (`@preview/merman:0.4.0`). */
-  readonly module: string;
-}
-
 /** A language as an extension declares it (VS Code's `contributes.languages` entry). */
 export interface LanguageContribution {
   /** The language id (VS Code's where there is one: `json`, `markdown`, `bibtex`). */
   readonly id: string;
   /** The endings of its files, with the dot (`.bib`, `.ic.gen.typ`). */
   readonly extensions: readonly string[];
-}
-
-/** A cheat sheet of a language, what to write in it ready to insert: plain data, which the help panel renders (no markup). */
-export interface HelpSheet {
-  /** "Typst basics". */
-  readonly title: string;
-  readonly sections: readonly HelpSection[];
-  /** Where to read more. */
-  readonly links?: readonly HelpLink[];
-}
-
-export interface HelpSection {
-  /** "Headings". */
-  readonly title: string;
-  readonly rows: readonly HelpRow[];
-}
-
-/** One thing to write: what it looks like, what it does, and what inserting it puts into the text. */
-export interface HelpRow {
-  /** The text as shown (`= Heading`). */
-  readonly snippet: string;
-  /** What it does ("A heading; more `=`, a deeper level"). */
-  readonly description: string;
-  /** What inserting the row (drag, Enter) puts into the text; default: `snippet`. */
-  readonly insert?: string;
-}
-
-export interface HelpLink {
-  readonly label: string;
-  /** An absolute URL; opens in a new tab. */
-  readonly href: string;
 }
 
 /**

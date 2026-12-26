@@ -2,14 +2,12 @@
 import { Disposable } from '../../core/disposable/disposable';
 import { ProjectPath } from '../../core/paths/paths';
 import type { SourceOffset } from '../../core/typst-document/typst-document';
-import type { Languages, DocumentPasteProviderMetadata, DocumentPasteEditProvider, ImportSource, LanguageContribution, HelpSheet, TextDocument, DocumentSelector, DocumentFilter, DocumentLink, DocumentLinkProvider, DocumentDropEditProvider, DocumentDropEdit } from './languages';
+import type { Languages, DocumentPasteProviderMetadata, DocumentPasteEditProvider, LanguageContribution, TextDocument, DocumentSelector, DocumentFilter, DocumentLink, DocumentLinkProvider, DocumentDropEditProvider, DocumentDropEdit } from './languages';
 
 /** The `Languages` of one widget. Each link remembers its provider, which resolves it on demand (`resolveDocumentLink`). */
 export class LanguagesHost implements Languages {
   readonly #providers: { selector: DocumentSelector; provider: DocumentLinkProvider; priority: number }[] = [];
   readonly #providerOf = new WeakMap<DocumentLink, DocumentLinkProvider>();
-  readonly #helpSheets: { selector: DocumentSelector; sheet: HelpSheet }[] = [];
-  readonly #importSources: { selector: DocumentSelector; source: ImportSource }[] = [];
   readonly #dropEditProviders: { selector: DocumentSelector; provider: DocumentDropEditProvider; priority: number }[] = [];
   readonly #pasteEditProviders: { selector: DocumentSelector; provider: DocumentPasteEditProvider; metadata: DocumentPasteProviderMetadata; priority: number }[] = [];
   /** The declared endings (lower case, with the dot) and their language. */
@@ -34,22 +32,6 @@ export class LanguagesHost implements Languages {
     let longest = '';
     for (const ending of this.#endings.keys()) if (ending.length > longest.length && name.endsWith(ending)) longest = ending;
     return this.#endings.get(longest);
-  }
-
-  registerHelpSheet(selector: DocumentSelector, sheet: HelpSheet): Disposable {
-    return add(this.#helpSheets, { selector, sheet });
-  }
-
-  getHelpSheets(languageId: string | undefined): readonly HelpSheet[] {
-    return this.#helpSheets.filter(({ selector }) => matches(selector, languageId)).map(({ sheet }) => sheet);
-  }
-
-  registerImportSource(selector: DocumentSelector, source: ImportSource): Disposable {
-    return add(this.#importSources, { selector, source });
-  }
-
-  provideImportSources(languageId: string): ImportSource[] {
-    return this.#importSources.filter(({ selector }) => matches(selector, languageId)).map(({ source }) => source);
   }
 
   registerDocumentPasteEditProvider(selector: DocumentSelector, provider: DocumentPasteEditProvider, metadata: DocumentPasteProviderMetadata, options: { priority?: number } = {}): Disposable {
@@ -124,7 +106,7 @@ function add<T>(list: T[], entry: T): Disposable {
   });
 }
 
-function matches(selector: DocumentSelector, languageId: string | undefined): boolean {
+function matches(selector: DocumentSelector, languageId: string): boolean {
   const filters: readonly DocumentFilter[] = Array.isArray(selector) ? selector : [selector];
   return filters.some((filter) => filter.language === undefined || filter.language === languageId);
 }

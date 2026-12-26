@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Tests for languages.ts (LanguagesHost): merging the links of the providers for a document's language, resolving them
-// through their provider; the declared languages by ending; the help sheets by language; the drop edit of a dropped
+// through their provider; the declared languages by ending; the drop edit of a dropped
 // file; the paste edit providers by language and priority.
 import { describe, expect, it } from 'vitest';
 import { ProjectPath } from '../../core/paths/paths';
@@ -68,20 +68,6 @@ describe('LanguagesHost', () => {
     expect(languages.getLanguageId(ProjectPath.of('/conf.yml'))).toBe('yaml');
     expect(languages.getLanguageId(ProjectPath.of('/logo.png'))).toBeUndefined();
     expect(() => languages.declare([{ id: 'other', extensions: ['.typ'] }])).toThrow(/\.typ are typst/);
-  });
-
-  it('gives the help sheets registered for a language (no language: every file), until disposed', () => {
-    const languages = new LanguagesHost();
-    const sheet = (title: string) => ({ title, sections: [] });
-    languages.registerHelpSheet({ language: 'typst' }, sheet('Typst'));
-    const mermaid = languages.registerHelpSheet([{ language: 'mermaid' }], sheet('Mermaid'));
-    languages.registerHelpSheet({}, sheet('Everywhere'));
-    const titles = (languageId: string | undefined) => languages.getHelpSheets(languageId).map(({ title }) => title);
-    expect(titles('typst')).toEqual(['Typst', 'Everywhere']);
-    expect(titles('mermaid')).toEqual(['Mermaid', 'Everywhere']);
-    expect(titles(undefined)).toEqual(['Everywhere']);
-    mermaid.dispose();
-    expect(titles('mermaid')).toEqual(['Everywhere']);
   });
 
   it('makes a dropped file into the edit of the first provider by priority that gives one (equal: registered first), for the document\'s language', () => {

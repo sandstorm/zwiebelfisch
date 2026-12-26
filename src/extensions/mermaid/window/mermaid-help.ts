@@ -1,5 +1,5 @@
 // The help sheet of Mermaid files. See mermaid in ../mermaid.ts.
-import type { HelpSheet } from '../../../hosts/languages/languages';
+import type { HelpSheet } from '../../help/help-api';
 
 /**
  * "Mermaid basics": flowcharts and sequence diagrams as merman draws them (Mermaid 12), each row ready to insert into

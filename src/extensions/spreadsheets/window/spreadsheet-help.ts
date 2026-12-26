@@ -1,5 +1,5 @@
 // The help sheet of spreadsheets. See spreadsheets in ../spreadsheets.ts.
-import type { HelpSheet } from '../../../hosts/languages/languages';
+import type { HelpSheet } from '../../help/help-api';
 
 /**
  * "Spreadsheet formulas": what to type into IronCalc's cells, and how a spreadsheet reaches a Typst document (its

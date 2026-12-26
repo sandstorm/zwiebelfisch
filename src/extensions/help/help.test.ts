@@ -7,12 +7,12 @@ import { Disposable } from '../../core/disposable/disposable';
 import { ProjectPath } from '../../core/paths/paths';
 import { Project } from '../../core/project/project';
 import { SourceRange } from '../../core/typst-document/typst-document';
-import type { HelpSheet } from '../../hosts/languages/languages';
 import { SOURCE_EDITOR } from '../../hosts/source-editor/source-editor';
 import type { WindowApi } from '../../hosts/window/window';
 import type { Extension } from '../../hosts/extension-host/extension-host';
 import { Widget } from '../../editor/widget/widget';
 import { help } from './help';
+import { HELP, type HelpApi, type HelpSheet } from './help-api';
 
 vi.mock('../../hosts/preview/preview', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -47,11 +47,10 @@ const MERMAID: HelpSheet = { title: 'Mermaid basics', sections: [{ title: 'Flowc
 const sheets: Extension = {
   id: 'sheets',
   contributes: { languages: [{ id: 'mermaid', extensions: ['.mmd'] }] },
-  activate: ({ languages, subscriptions }) =>
-    subscriptions.push(
-      languages.registerHelpSheet({ language: 'typst' }, TYPST),
-      languages.registerHelpSheet({ language: 'mermaid' }, MERMAID),
-    ),
+  activate: ({ extensions, subscriptions }) => {
+    const { registerSheet } = extensions.getExtension(HELP)!.exports;
+    subscriptions.push(registerSheet({ language: 'typst' }, TYPST), registerSheet({ language: 'mermaid' }, MERMAID));
+  },
 };
 
 function setup(viewType?: string) {
@@ -59,11 +58,12 @@ function setup(viewType?: string) {
   const project = new Project(path('/main.typ'), { '/main.typ': 'Hello world\n', '/flow.mmd': 'flowchart LR\n', '/logo.png': new Uint8Array() });
   const widget = new Widget(host, project, { viewType });
   let window!: WindowApi;
-  widget.activate([help(), sheets, { id: 'probe', activate: (context) => void (window = context.window) }]);
+  let api!: HelpApi;
+  widget.activate([help(), sheets, { id: 'probe', activate: (context) => void ((window = context.window), (api = context.extensions.getExtension(HELP)!.exports)) }]);
   const panel = host.querySelector<HTMLElement>('[data-testid=zwf-help]')!;
   const row = (snippet: string) => [...panel.querySelectorAll<HTMLElement>('[role=option]')].find((option) => option.querySelector('code')?.textContent === snippet)!;
   const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
-  return { host, project, widget, window, panel, row, press, text: () => project.document(path('/main.typ'))!.text };
+  return { host, project, widget, window, api, panel, row, press, text: () => project.document(path('/main.typ'))!.text };
 }
 
 describe('help', () => {
@@ -86,6 +86,17 @@ describe('help', () => {
     expect(panel.textContent).toBe('No help for this file type.');
     widget.window.showDocument(path('/main.typ'));
     expect(panel.querySelector('h2')?.textContent).toBe('Typst basics');
+  });
+
+  it('shows a sheet without a language for every file, from its registration until it is disposed', () => {
+    const { widget, api, panel } = setup();
+    const titles = () => [...panel.querySelectorAll('h2')].map((heading) => heading.textContent);
+    const everywhere = api.registerSheet({}, { title: 'Everywhere', sections: [] });
+    expect(titles()).toEqual(['Typst basics', 'Everywhere']);
+    widget.window.showDocument(path('/logo.png'));
+    expect(titles()).toEqual(['Everywhere']);
+    everywhere.dispose();
+    expect(titles()).toEqual([]);
   });
 
   it('a click selects a row (one tab stop, the focus on it); arrows move the selection', () => {

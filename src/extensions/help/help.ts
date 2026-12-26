@@ -1,11 +1,14 @@
+import { Disposable } from '../../core/disposable/disposable';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
+import type { DocumentFilter } from '../../hosts/languages/languages';
+import { HELP, type HelpApi, type HelpSheet } from './help-api';
 import css from './help.css?inline';
 import { snippetDrops, TYPST_SNIPPET_TYPE } from './visual-editor/snippet-drops';
 import { HelpPanel } from './window/help-panel';
 
 /**
  * The "Help" side panel: the cheat sheets for the language of the shown file.
- * The sheets come from the language extensions (`languages.registerHelpSheet`).
+ * The sheets come from the language extensions (`HelpApi`).
  *
  * A row is something to write:
  * - dragged into an editor, it lands where it is dropped (the Visual editor reads a Typst row as Typst)
@@ -13,9 +16,9 @@ import { HelpPanel } from './window/help-panel';
  *   shown
  * - its context menu (`help/row`) offers "Insert at cursor" and "Copy" (`help.copy`)
  */
-export function help(): Extension {
+export function help(): Extension<HelpApi> {
   return {
-    id: 'help',
+    id: HELP,
     activate(context) {
       const { window, languages, commands, visualEditor, subscriptions } = context;
       const side = window.registerSidePanel('help', { label: 'Help', icon: HELP_ICON, order: 20 });
@@ -23,10 +26,12 @@ export function help(): Extension {
         insert: (text) => void commands.executeCommand(INSERT, text),
         showContextMenu: (text, anchor, title) => window.showContextMenu(ROW_MENU, { anchor, title, args: [text] }),
       });
+      const sheets = new Set<{ filter: DocumentFilter; sheet: HelpSheet }>();
       const render = () => {
         const languageId = languages.getLanguageId(window.activeFile);
         // only a Typst row is read as Typst where it is dropped (the Visual editor)
-        panel.render(languages.getHelpSheets(languageId), languageId === 'typst' ? ['text/plain', TYPST_SNIPPET_TYPE] : ['text/plain']);
+        const matching = [...sheets].filter(({ filter }) => filter.language === undefined || filter.language === languageId);
+        panel.render(matching.map(({ sheet }) => sheet), languageId === 'typst' ? ['text/plain', TYPST_SNIPPET_TYPE] : ['text/plain']);
       };
       render();
       subscriptions.push(
@@ -39,6 +44,17 @@ export function help(): Extension {
         visualEditor.registerTiptapExtension(snippetDrops()),
         window.onDidChangeActiveFile(render),
       );
+      return {
+        registerSheet(filter, sheet) {
+          const entry = { filter, sheet };
+          sheets.add(entry);
+          render();
+          return new Disposable(() => {
+            sheets.delete(entry);
+            render();
+          });
+        },
+      };
     },
   };
 }

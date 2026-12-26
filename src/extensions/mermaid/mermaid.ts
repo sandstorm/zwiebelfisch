@@ -3,6 +3,8 @@ import type { Project } from '../../core/project/project';
 import { findFilePaths } from '../../core/typst-syntax/typst-syntax';
 import type { DocumentDropEditProvider, DocumentLinkProvider } from '../../hosts/languages/languages';
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { HELP } from '../help/help-api';
+import { IMPORTS } from '../imports/imports-api';
 import { calculateMermaidFigure, isMermaid, MERMAN } from './model/mermaid-figure';
 import { registerInsertMermaid } from './visual-editor/visual-editor';
 import { MERMAID_HELP } from './window/mermaid-help';
@@ -20,14 +22,16 @@ export function mermaid(): Extension {
   return {
     id: 'mermaid',
     activate(context) {
-      const { project, languages, subscriptions } = context;
+      const { project, extensions, languages, subscriptions } = context;
       subscriptions.push(
         registerInsertMermaid(context),
         languages.registerDocumentLinkProvider({ language: 'typst' }, mermaidLinks(project), { priority: 110 }),
         languages.registerDocumentDropEditProvider({ language: 'typst' }, mermaidDrops),
-        languages.registerHelpSheet({ language: 'mermaid' }, MERMAID_HELP),
-        languages.registerImportSource({ language: 'typst' }, { name: 'mermaid', module: MERMAN }),
       );
+      const help = extensions.getExtension(HELP);
+      if (help) subscriptions.push(help.exports.registerSheet({ language: 'mermaid' }, MERMAID_HELP));
+      const imports = extensions.getExtension(IMPORTS);
+      if (imports) subscriptions.push(imports.exports.registerSource({ name: 'mermaid', module: MERMAN }));
     },
   };
 }

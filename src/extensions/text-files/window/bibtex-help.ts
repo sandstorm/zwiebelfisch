@@ -1,5 +1,5 @@
 // The help sheet of BibTeX files. See textFiles in ../text-files.ts.
-import type { HelpSheet } from '../../../hosts/languages/languages';
+import type { HelpSheet } from '../../help/help-api';
 
 /**
  * "BibTeX": the entries of a bibliography file (`.bib`) and how a Typst document cites them, each row ready to insert.

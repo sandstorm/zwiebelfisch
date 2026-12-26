@@ -1,5 +1,5 @@
 // The help sheet of Typst. See typstLanguage in ../typst-language.ts.
-import type { HelpSheet } from '../../../hosts/languages/languages';
+import type { HelpSheet } from '../../help/help-api';
 
 /**
  * "Typst basics": the markup, math and code a document is written in (Typst 0.15), each row ready to insert.

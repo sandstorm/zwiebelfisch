@@ -1,4 +1,6 @@
+import { Disposable } from '../../core/disposable/disposable';
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { IMPORTS, type ImportsApi, type ImportSource } from './imports-api';
 import { calculatePastedImports, copiedImports, IMPORTS_TYPE, parseCopiedImports } from './model/pasted-imports';
 
 /**
@@ -9,14 +11,15 @@ import { calculatePastedImports, copiedImports, IMPORTS_TYPE, parseCopiedImports
  *
  * Where the import comes from:
  * - a copy from a Typst file: the imports of that file the copied text uses, the path written from the target file
- * - text from elsewhere: what extensions declare for their constructs (`languages.registerImportSource`)
+ * - text from elsewhere: what extensions register for their constructs (`ImportsApi`)
  *
  * Star imports do not travel.
  */
-export function imports(): Extension {
+export function imports(): Extension<ImportsApi> {
   return {
-    id: 'imports',
+    id: IMPORTS,
     activate({ languages, subscriptions }) {
+      const sources = new Set<ImportSource>();
       subscriptions.push(
         languages.registerDocumentPasteEditProvider(
           { language: 'typst' },
@@ -27,13 +30,19 @@ export function imports(): Extension {
             },
             resolveDocumentPasteEdit(edit, document, ranges, dataTransfer) {
               const copied = parseCopiedImports(dataTransfer.getData(IMPORTS_TYPE));
-              const imports = calculatePastedImports(document, { ranges, text: edit.insertText }, copied, languages.provideImportSources('typst'));
+              const imports = calculatePastedImports(document, { ranges, text: edit.insertText }, copied, [...sources]);
               return { ...edit, additionalEdit: [...(edit.additionalEdit ?? []), ...imports] };
             },
           },
           { providedPasteEditKinds: [] },
         ),
       );
+      return {
+        registerSource(source) {
+          sources.add(source);
+          return new Disposable(() => sources.delete(source));
+        },
+      };
     },
   };
 }
