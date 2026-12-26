@@ -54,7 +54,9 @@ mise run server:test   # when server/ or extensions/collaboration/room-protocol.
 
 == Performance <architecture-development-performance>
 
-`mise run perf:typing` (`tests/perf/`, a measurement, no pass or fail) types into the whole widget with the real engine in jsdom (a paragraph, a list item and a table cell, in the advanced example and in these docs) and prints per keystroke: *sync* (what the keystroke blocks), *main thread* (by module and function), *engine* (the worker's work) and *layout reads* by caller (free in jsdom, a forced layout in a browser). Profiles land in `.cache/perf/*.cpuprofile` for Chrome DevTools. Style, layout and paint need DevTools' Performance panel: look at the long tasks after a keystroke and after a compile.
+*While you work*: turn on "Measure" in the devtools' Performance tab (the setting `devtools.measure`) and type. It shows how long a key takes until its frame is drawn, which part of the widget that time goes to, and the slowest keys; the status bar shows the 95th percentile. "Save as JSON" keeps a session to compare with another. Every measurement is a `perf.span(name, …)` with its name in `MEASUREMENTS` (`src/core/perf/perf.ts`); listeners of a named `EventEmitter` are measured under the extension that subscribed them (`listener.labels.project.onDidChangeFile`).
+
+*In the lab*: `mise run perf:typing` (`tests/perf/`, a measurement, no pass or fail) types into the whole widget with the real engine in jsdom (a paragraph, a list item and a table cell, in the advanced example and in these docs) and prints per keystroke: *sync* (what the keystroke blocks), *main thread* (by module and function), *engine* (the worker's work) and *layout reads* by caller (free in jsdom, a forced layout in a browser). Profiles land in `.cache/perf/*.cpuprofile` for Chrome DevTools. Style, layout and paint need DevTools' Performance panel: look at the long tasks after a keystroke and after a compile.
 
 == Releasing <architecture-development-release>
 

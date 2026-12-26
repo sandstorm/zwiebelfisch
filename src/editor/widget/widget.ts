@@ -1,5 +1,6 @@
 import { Disposable } from '../../core/disposable/disposable';
 import { EventEmitter } from '../../core/event-emitter/event-emitter';
+import { perf } from '../../core/perf/perf';
 import type { FileChange, Project } from '../../core/project/project';
 import type { User } from '../../core/user/user';
 import { CommandsHost } from '../../hosts/commands/commands';
@@ -37,7 +38,7 @@ export class Widget {
   readonly #hostStyles: Disposable;
   readonly #sourceEditors = new SourceEditorHost();
   readonly #visualEditor: VisualEditorHost;
-  readonly #selectionChanged = new EventEmitter<TextEditorSelectionChangeEvent>();
+  readonly #selectionChanged = new EventEmitter<TextEditorSelectionChangeEvent>('window.onDidChangeTextEditorSelection');
   readonly #preview: Preview;
   readonly #subscription: Disposable;
 
@@ -172,7 +173,8 @@ export class Widget {
   }
 
   #compile(): void {
-    this.#preview.update(this.project.files(), this.project.main);
+    const files = perf.span('project.files', () => this.project.files());
+    this.#preview.update(files, this.project.main);
   }
 }
 

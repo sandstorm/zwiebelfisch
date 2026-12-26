@@ -43,8 +43,9 @@ self.onmessage = async (event: MessageEvent<Init | EngineRequest>) => {
 async function handle({ engine, files, pages, htmlFiles, packages }: Session, request: EngineRequest): Promise<EngineResponse> {
   switch (request.type) {
     case 'compile': {
+      const started = performance.now();
       const result = await files.update(request.files, () => packages.compile(request.main));
-      return { id: request.id, type: 'compile', result: { ...result, pages: pages.encode(result.pages) }, memoryInUse: engine.memoryInUse };
+      return { id: request.id, type: 'compile', result: { ...result, pages: pages.encode(result.pages) }, memoryInUse: engine.memoryInUse, duration: performance.now() - started };
     }
     case 'html': {
       const result = await files.update(request.files, () => packages.compileHtml(request.main));

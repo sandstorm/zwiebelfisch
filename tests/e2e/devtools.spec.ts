@@ -1,5 +1,6 @@
 // End-to-end tests (Playwright, against the demo build): the devtools panel on the right side, there by default
 // (src/extensions/devtools/).
+import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { test } from './fixtures';
 import { caretAtEnd, sourceText } from './visual-helpers';
@@ -89,4 +90,29 @@ test('the events tab logs events as they fire, their values in full; filter, pau
   await caretAtEnd(paragraph);
   await page.keyboard.type('z');
   await expect(devtools).toContainText('project.onDidChangeFile');
+});
+
+test('the performance tab measures typing once switched on: keys until their frame, and where the time goes', async ({ page }) => {
+  const devtools = page.getByTestId('zwf-devtools');
+  const status = page.getByTestId('zwf-devtools-typing');
+  await expect(status).toBeHidden();
+  await devtools.getByRole('tab', { name: 'Performance' }).click();
+  await devtools.getByRole('button', { name: 'Measure' }).click();
+  await caretAtEnd(page.getByTestId('zwf-visual').locator('h1'));
+  await page.keyboard.type(' and more', { delay: 80 });
+  await expect(devtools).toContainText('Measuring: 9 keys');
+  await expect(status).toHaveText(/^Typing 95%: \d+(\.\d)? ms$/);
+  const work = devtools.locator('section').filter({ hasText: 'Where the time goes, per key' });
+  for (const name of ['pm.transaction', 'pm.view', 'convert.serialize', 'document.change', 'listener.labels.project.onDidChangeFile']) await expect(work).toContainText(name);
+  // no key's work takes longer than the key; the clock of the events is the measurements'
+  const download = page.waitForEvent('download');
+  await devtools.getByRole('button', { name: 'Save as JSON' }).click();
+  const { measurements } = JSON.parse(await readFile(await (await download).path(), 'utf8')) as { measurements: { name: string; duration: number }[] };
+  const keys = measurements.filter(({ name }) => name === 'type.visual');
+  expect(keys).toHaveLength(9);
+  for (const { duration } of keys) {
+    expect(duration).toBeGreaterThan(0);
+    expect(duration).toBeLessThan(5000);
+  }
+  expect(measurements.some(({ name }) => name === 'compile.worker')).toBe(true);
 });

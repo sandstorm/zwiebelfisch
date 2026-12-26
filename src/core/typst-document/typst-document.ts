@@ -1,6 +1,7 @@
 import type { Tree } from '@lezer/common';
 import { typstParser } from 'codemirror-lang-typst/lezer';
 import { EventEmitter, type Event } from '../event-emitter/event-emitter';
+import { perf } from '../perf/perf';
 
 /**
  * The text of one `.typ` file: the single source of truth every editor derives from. Read and edited by:
@@ -14,7 +15,7 @@ import { EventEmitter, type Event } from '../event-emitter/event-emitter';
  */
 export class TypstDocument {
   private current: string;
-  private readonly changed = new EventEmitter<TypstDocumentChangeEvent>();
+  private readonly changed = new EventEmitter<TypstDocumentChangeEvent>('document.onDidChange');
   /** Fires after every change, with its origin. */
   readonly onDidChange: Event<TypstDocumentChangeEvent> = this.changed.event;
   /** Changes made while listeners were being told about an earlier one, to tell next. */
@@ -33,7 +34,7 @@ export class TypstDocument {
 
   /** The Lezer syntax tree of the current text: parsed when first asked for after a change, the same tree until the next. */
   get syntaxTree(): Tree {
-    this.tree ??= typstParser.parse(this.current);
+    this.tree ??= perf.span('document.parse', () => typstParser.parse(this.current));
     return this.tree;
   }
 
@@ -48,7 +49,7 @@ export class TypstDocument {
       this.current = this.current.slice(0, from) + insert + this.current.slice(to);
     }
     this.tree = null;
-    this.tell({ contentChanges: effective, origin });
+    perf.span('document.change', () => this.tell({ contentChanges: effective, origin }));
   }
 
   /**

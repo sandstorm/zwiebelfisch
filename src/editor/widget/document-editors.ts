@@ -1,5 +1,6 @@
 // The Typst files' editors in the window. See Widget in widget.ts.
 import { Disposable } from '../../core/disposable/disposable';
+import { perf } from '../../core/perf/perf';
 import type { Project } from '../../core/project/project';
 import type { ProjectPath } from '../../core/paths/paths';
 import { type SourceRange, type TextChange, TypstDocument } from '../../core/typst-document/typst-document';
@@ -33,7 +34,7 @@ export class DocumentEditors {
         { viewType: VISUAL_EDITOR, displayName: 'Visual' },
         { viewType: SOURCE_EDITOR, displayName: 'Source' },
       ].map(({ viewType, displayName }) =>
-        window.registerEditorProvider(viewType, { resolveEditor: (file, panel) => this.#resolve(viewType, file, panel) }, { filenamePattern: '*.typ', displayName, retainContextWhenHidden: true }),
+        window.registerEditorProvider(viewType, { resolveEditor: (file, panel) => perf.owned(viewType, () => this.#resolve(viewType, file, panel)) }, { filenamePattern: '*.typ', displayName, retainContextWhenHidden: true }),
       ),
     );
   }

@@ -2,6 +2,7 @@
 import { Disposable } from '../../core/disposable/disposable';
 import { EventEmitter } from '../../core/event-emitter/event-emitter';
 import { ProjectPath } from '../../core/paths/paths';
+import { perf } from '../../core/perf/perf';
 import type { SourceOffset, SourceRange } from '../../core/typst-document/typst-document';
 import type { TypstDiagnostic, Page, PageRect, PdfEntry, PdfResult, Position } from '../../core/typst-engine/typst-engine';
 import { isInside, measure, mostVisible, pointOnPage, Px } from './pages/geometry';
@@ -82,8 +83,8 @@ export class Preview implements PreviewContributions {
   private frame = 0;
   /** The files and pages of the last successful compilation. */
   private compiled: { files: Record<string, FileContent>; pages: Page[] } = { files: {}, pages: [] };
-  private readonly rendered = new EventEmitter<void>();
-  private readonly diagnosed = new EventEmitter<readonly TypstDiagnostic[]>();
+  private readonly rendered = new EventEmitter<void>('preview.onDidRender');
+  private readonly diagnosed = new EventEmitter<readonly TypstDiagnostic[]>('preview.onDidChangeDiagnostics');
   private readonly clicked = new EventEmitter<PageClick>();
   private readonly viewOptionsChanged = new EventEmitter<void>();
   private readonly engineMemoryChanged = new EventEmitter<void>();
@@ -362,8 +363,10 @@ export class Preview implements PreviewContributions {
     // Keep showing the last good pages while the document has errors, dimmed as stale.
     const failed = pages.length === 0;
     if (!failed) {
-      this.list.render(pages);
-      for (const layer of this.overlays) layer.redraw();
+      perf.span('preview.render', () => {
+        this.list.render(pages);
+        for (const layer of this.overlays) layer.redraw();
+      });
       this.scheduleViewChange();
       this.compiled = { files, pages };
       if (!quiet) this.rendered.fire();

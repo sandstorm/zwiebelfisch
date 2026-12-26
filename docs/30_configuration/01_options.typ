@@ -56,6 +56,7 @@ editor.updateSettings({ 'files.panel': undefined });    // back to the default
   [`pdfExport.download`], [`true`, `false` (`true`)], [The preview's "Download PDF" button. The command `pdfExport.export` works either way.],
   [`diagrams.editorUrl`], [URL (`'https://embed.diagrams.net/'`)], [Where the draw.io editor comes from, e.g. your own drawio installation for use without internet access.],
   [`devtools.enabled`], [`true`, `false` (`true`)], [Whether the devtools panel is on the right rail.],
+  [`devtools.measure`], [`true`, `false` (`false`)], [Whether to measure how long typing takes and where the time goes. The devtools' Performance tab and the status bar show it; nothing leaves the browser.],
 )
 
 == PDF export options <configuration-options-pdf>

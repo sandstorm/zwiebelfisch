@@ -40,8 +40,8 @@ export interface WorkerProgress {
 export type WorkerLoadEvent = Exclude<LoadEvent, { kind: 'starting' }>;
 
 export type EngineResponse =
-  /** `memoryInUse`: the engine's `TypstEngine.memoryInUse` after the compile. */
-  | { id: number; type: 'compile'; result: Omit<CompileResult, 'pages'> & { pages: Hashed<Page, 'svg'>[] }; memoryInUse: number }
+  /** `memoryInUse`: the engine's `TypstEngine.memoryInUse` after the compile; `duration`: what the compile took in the worker, in ms. */
+  | { id: number; type: 'compile'; result: Omit<CompileResult, 'pages'> & { pages: Hashed<Page, 'svg'>[] }; memoryInUse: number; duration: number }
   | { id: number; type: 'html'; result: Omit<HtmlResult, 'files'> & { files: Hashed<HtmlFile, 'data'>[] }; memoryInUse: number }
   | { id: number; type: 'elements'; elements: ElementLocation[] }
   | { id: number; type: 'click'; jump: SourceJump | null }

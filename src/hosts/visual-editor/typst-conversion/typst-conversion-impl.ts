@@ -6,6 +6,7 @@ import Paragraph from '@tiptap/extension-paragraph';
 import Text from '@tiptap/extension-text';
 import { UndoRedo } from '@tiptap/extensions';
 import { Disposable } from '../../../core/disposable/disposable';
+import { perf } from '../../../core/perf/perf';
 import { minimalChange, SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
 import { TypstConversions } from './typst-conversions';
 import { parseDocument } from './parser';
@@ -40,12 +41,12 @@ export function documentExtensions(nodes: readonly DocumentNodeSpec[], marks: re
 
 /** The document `source` parses to, through the specs attached to `schema` (see `attachGrammar`). */
 export function parseTypst(source: string, schema: Schema): Node {
-  return parseDocument(source, schema, TypstConversions.of(schema));
+  return perf.span('convert.parse', () => parseDocument(source, schema, TypstConversions.of(schema)));
 }
 
 /** The Typst source of `doc`: untouched nodes as they were written, edited ones printed anew. */
 export function serializeToTypst(doc: Node): string {
-  return printed(doc).text;
+  return perf.span('convert.serialize', () => printed(doc).text);
 }
 
 /**

@@ -17,7 +17,7 @@ import { ProjectPath } from '../paths/paths';
  */
 export class Project {
   private readonly entries = new Map<ProjectPath, Entry>();
-  private readonly changed = new EventEmitter<FileChange>();
+  private readonly changed = new EventEmitter<FileChange>('project.onDidChangeFile');
   /** Fires after every change of a file: `apply`, `replace`, and every text edit of a document (as `update`). */
   readonly onDidChangeFile: Event<FileChange> = this.changed.event;
   private readonly mainChanged = new EventEmitter<ProjectPath>();

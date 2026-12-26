@@ -1,5 +1,6 @@
 // See Extension in extension-host.ts.
 import { Disposable } from '../../core/disposable/disposable';
+import { perf } from '../../core/perf/perf';
 import type { Extension, ExtensionContext, ExtensionContributions, ExtensionHostOptions, Memento } from './extension-host';
 
 /**
@@ -28,7 +29,7 @@ export class ExtensionHost {
     for (const extension of extensions) {
       const subscriptions: { dispose(): unknown }[] = [];
       this.#activated.push(subscriptions);
-      extension.activate(this.#context(extension.id, subscriptions));
+      perf.owned(extension.id, () => extension.activate(this.#context(extension.id, subscriptions)));
     }
   }
 

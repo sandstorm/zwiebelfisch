@@ -1,5 +1,6 @@
 import type { SyntaxNode, Tree } from '@lezer/common';
 import { typstParser } from 'codemirror-lang-typst/lezer';
+import { perf } from '../perf/perf';
 import { PathReference, ProjectPath } from '../paths/paths';
 import { SourceOffset, SourceRange, TypstDocument, type TextChange } from '../typst-document/typst-document';
 
@@ -51,11 +52,15 @@ export type TypstSource = string | { readonly text: string };
  * - another holder of a text: parsed once per holder (the link providers of an editor share one)
  */
 export function syntaxTree(source: TypstSource): Tree {
-  if (typeof source === 'string') return typstParser.parse(source);
+  if (typeof source === 'string') return parse(source);
   if (source instanceof TypstDocument) return source.syntaxTree;
   let tree = TREES.get(source);
-  if (!tree) TREES.set(source, (tree = typstParser.parse(source.text)));
+  if (!tree) TREES.set(source, (tree = parse(source.text)));
   return tree;
+}
+
+function parse(text: string): Tree {
+  return perf.span('text.parse', () => typstParser.parse(text));
 }
 
 /** The text of `source`. */

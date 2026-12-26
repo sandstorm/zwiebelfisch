@@ -1,6 +1,7 @@
 import { DEFAULT_FONTS, ENGINE_WASM_URL } from './engine-assets';
 import type { FileContent } from '../../../core/project/project';
 import type { CompileResult, HtmlFile, HtmlResult, Page } from '../../../core/typst-engine/typst-engine';
+import { perf } from '../../../core/perf/perf';
 import { HashedReceiver } from './hashed';
 import type { EncodedFiles, EngineRequest, EngineResponse, Init, WorkerLoadEvent, WorkerProgress } from './protocol';
 
@@ -47,9 +48,14 @@ export class EngineWorker {
     const id = this.nextId++;
     if (!worker) return Promise.resolve({ id, type: 'error', message: 'The Typst compiler is not running.', crashed: false });
     const message: EngineRequest = request.type === 'compile' || request.type === 'html' ? { ...request, files: this.sender.encode(request.files), id } : { ...request, id };
+    const started = performance.now();
     return new Promise((resolve) => {
-      this.pending.set(id, resolve);
-      worker.postMessage(message);
+      this.pending.set(id, (answer) => {
+        if (answer.type === 'compile') recordCompile(started, answer.duration);
+        resolve(answer);
+      });
+      if (request.type === 'compile') perf.span('compile.post', () => worker.postMessage(message));
+      else worker.postMessage(message);
     });
   }
 
@@ -89,6 +95,13 @@ export class EngineWorker {
   }
 }
 
+/** A compile handed over at `started` was answered now; the worker spent `duration` ms on it, taken as its last (its clock is another). */
+function recordCompile(started: number, duration: number): void {
+  const now = performance.now();
+  perf.record('compile.roundtrip', started, now - started);
+  perf.record('compile.worker', now - duration, duration);
+}
+
 export interface EngineWorkerListener {
   /** The worker told how loading goes. */
   onDidLoad(event: WorkerLoadEvent): void;
@@ -106,7 +119,7 @@ type WithoutId<R> = R extends unknown ? Omit<R, 'id'> : never;
 /** An answer of the engine; a compile's with every page's SVG, an HTML compile's with every file's data. */
 export type EngineAnswer =
   | Exclude<EngineResponse, { type: 'compile' | 'html' }>
-  | { id: number; type: 'compile'; result: CompileResult; memoryInUse: number }
+  | { id: number; type: 'compile'; result: CompileResult; memoryInUse: number; duration: number }
   | { id: number; type: 'html'; result: HtmlResult; memoryInUse: number };
 
 /** Main-thread side of a request's file map (`EncodedFiles`): remembers which bytes the worker already has. */

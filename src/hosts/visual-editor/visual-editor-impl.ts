@@ -2,10 +2,12 @@
 import { Editor, Extension as TiptapExtension } from '@tiptap/core';
 import type { Extension } from '@codemirror/state';
 import type { Node } from '@tiptap/pm/model';
+import type { EditorView } from '@tiptap/pm/view';
 import { EditorState, Plugin, type Selection, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { Disposable } from '../../core/disposable/disposable';
 import { EventEmitter, type Event } from '../../core/event-emitter/event-emitter';
 import type { ProjectPath } from '../../core/paths/paths';
+import { perf } from '../../core/perf/perf';
 import { SourceOffset, type SourceRange, type TextChange, type TypstDocument } from '../../core/typst-document/typst-document';
 import { attachGrammar, onDidChangeGrammar, posToSource, parseTypst, sourceToPos, applyTypstChanges, typstChanges, type TypstMarkSpec } from './typst-conversion/typst-conversion';
 import { applyChanges, insertTypst } from './visual-editor-helpers';
@@ -59,6 +61,7 @@ export class VisualEditor {
       element: body,
       extensions: [
         ...editorExtensions(contributed.nodes, contributed.marks, boxes(editor, contributed, views, contributions.rawBoxCodeMirrorExtensions(editor))),
+        measuredTransactions,
         highlights,
         suggestions(contributed.completionItemProviders, (tiptap, query) => ({ ...editor, tiptap, query })),
         ...contributed.tiptapExtensions.flatMap((extension) => (typeof extension === 'function' ? extension(editor) : extension)),
@@ -73,6 +76,7 @@ export class VisualEditor {
         if (transaction.selectionSet || transaction.docChanged) this.selectionChanged.fire();
       },
     });
+    measureView(this.tiptap.view);
     const { schema } = this.tiptap;
     attachGrammar(schema, contributed.nodes, contributed.marks);
     // Load the parsed document itself (not a JSON copy): its node identities are what marks blocks as untouched.
@@ -199,13 +203,14 @@ export class VisualEditor {
   private afterTransaction(tr: Transaction, appended: readonly Transaction[]): void {
     if (tr.getMeta(FROM_DOCUMENT)) return;
     for (const each of [tr, ...appended]) {
-      if (each.docChanged) this.document.change(typstChanges(each, this.document.text), this);
+      if (each.docChanged) this.document.change(perf.span('convert.changes', () => typstChanges(each, this.document.text)), this);
     }
   }
 
   private syncFromDocument(): void {
     const { state } = this.tiptap;
-    const tr = applyTypstChanges(state.tr, parseTypst(this.document.text, state.schema));
+    const target = parseTypst(this.document.text, state.schema);
+    const tr = perf.span('convert.apply', () => applyTypstChanges(state.tr, target));
     if (tr.docChanged) this.tiptap.view.dispatch(tr.setMeta(FROM_DOCUMENT, true).setMeta('addToHistory', false));
   }
 }
@@ -350,6 +355,21 @@ export interface VisualEditorOptions {
   path?(): ProjectPath | null;
   /** Shows the document without a toolbar and takes no edit (a file as it was at a commit); default: editable. */
   readOnly?: boolean;
+}
+
+/** Measures each transaction dispatched: outermost, so what the other extensions do around it is in. */
+const measuredTransactions = TiptapExtension.create({
+  name: 'measuredTransactions',
+  priority: 10_000,
+  dispatchTransaction({ transaction, next }) {
+    perf.span('pm.transaction', () => next(transaction));
+  },
+});
+
+/** Measures what `view` does to the page for each new state. */
+function measureView(view: EditorView): void {
+  const updateState = view.updateState.bind(view);
+  view.updateState = (state) => perf.span('pm.view', () => updateState(state));
 }
 
 /** Refuses every change of the text but the document's own (a read-only editor's commands and raw boxes included). */

@@ -195,4 +195,33 @@ describe('devtools', () => {
     filter.dispatchEvent(new Event('input'));
     expect(events.textContent).not.toContain('project.onDidChangeFile');
   });
+
+  it('measures nothing until switched on, then shows the work of a change and the keys in the status bar', async () => {
+    const { host, editor, tab } = mount();
+    const content = tab('Performance');
+    const status = host.querySelector<HTMLButtonElement>('[data-testid=zwf-devtools-typing]')!;
+    editor.source = '= Hello you\n\n#foo()';
+    expect(status.hidden).toBe(true);
+    expect(content.textContent).toContain('Not measuring');
+    [...content.querySelectorAll('button')].find((button) => button.textContent === 'Measure')!.click();
+    expect(editor.settings['devtools.measure']).toBe(true);
+    expect(status.hidden).toBe(false);
+
+    for (const key of ['Shift', 'a']) {
+      const press = new KeyboardEvent('keydown', { key, bubbles: true });
+      // jsdom's is the wall clock, a browser's counts as performance.now()
+      Object.defineProperty(press, 'timeStamp', { value: performance.now() });
+      host.querySelector('[data-testid=zwf-visual]')!.dispatchEvent(press);
+    }
+    editor.source = '= Hello all\n\n#foo()';
+    await vi.waitFor(() => expect(status.textContent).toMatch(/^Typing 95%: [\d.]+ ms$/), 3000);
+    await frame();
+    expect(content.textContent).toContain('Measuring: 1 keys');
+    for (const name of ['convert.parse', 'text.parse', 'listener.visualEditor.document.onDidChange', 'listener.labels.project.onDidChangeFile']) expect(content.textContent).toContain(name);
+
+    editor.updateSettings({ 'devtools.measure': undefined });
+    expect(status.hidden).toBe(true);
+    await frame();
+    expect(content.textContent).toContain('Stopped');
+  });
 });

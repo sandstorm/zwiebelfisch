@@ -106,8 +106,11 @@ async function start(): Promise<Session> {
 async function engineThread(session: Session, request: Exclude<Request, { type: 'init' }>): Promise<unknown> {
   const { engine } = session;
   switch (request.type) {
-    case 'compile':
-      return { id: request.id, type: 'compile', result: await compile(session, request.files, request.main) };
+    case 'compile': {
+      const started = performance.now();
+      const result = await compile(session, request.files, request.main);
+      return { id: request.id, type: 'compile', result, duration: performance.now() - started };
+    }
     case 'boxes':
       return { id: request.id, type: 'boxes', boxes: engine.boxesForRanges(request.path, request.ranges as never) };
     case 'cursor':

@@ -8,10 +8,11 @@ import { DocumentTab, type ShownDocument } from './document-tab';
 import { element, type Tab } from './dom';
 import { EventsTab } from './events-tab';
 import { MemoryLine } from './memory-line';
+import { PerformanceTab, type Measuring } from './performance-tab';
 
 /**
- * The panel in `body`: the engine's memory in a line on top, then three tabs (the shown file's document, the
- * contributions, the events). `changed(tab)` redraws that tab (once per frame) if it is the one shown, `changed()` the
+ * The panel in `body`: the engine's memory in a line on top, then four tabs (the shown file's document, the
+ * contributions, the events, the measurements). `changed(tab)` redraws that tab (once per frame) if it is the one shown, `changed()` the
  * one shown, `changed('memory')` the memory line.
  */
 export class DevtoolsPanel {
@@ -32,6 +33,7 @@ export class DevtoolsPanel {
       document: new DocumentTab(doc, options.document, options.reveal),
       contributions: new ContributionsTab(doc, options.contributions),
       events: new EventsTab(doc, options.events),
+      performance: new PerformanceTab(doc, options.measuring),
     };
     const root = element(doc, 'div', 'zwf-devtools');
     root.dataset.testid = 'zwf-devtools';
@@ -78,6 +80,7 @@ export interface DevtoolsPanelOptions {
   readonly contributions: ContributionLog;
   readonly events: EventLog;
   readonly memory: EngineMemoryLog;
+  readonly measuring: Measuring;
   document(): ShownDocument;
   /** Shows `range` of the shown file in its editor. */
   reveal(range: SourceRange): void;
@@ -89,4 +92,5 @@ const TABS = [
   { id: 'document', label: 'Document' },
   { id: 'contributions', label: 'Contributions' },
   { id: 'events', label: 'Events' },
+  { id: 'performance', label: 'Performance' },
 ] as const;

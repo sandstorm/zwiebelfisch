@@ -7,6 +7,7 @@ import { ContributionLog } from './recording/contributions';
 import { EventLog, subscribeToEvents } from './recording/event-log';
 import { LoadedVisualEditors } from './visual-editor/loaded-visual-editors';
 import { DevtoolsPanel, type DevtoolsTab } from './window/devtools-panel';
+import { SwitchedMeasuring } from './window/measuring';
 import type { ShownDocument } from './window/document-tab';
 
 /**
@@ -16,6 +17,7 @@ import type { ShownDocument } from './window/document-tab';
  * - the shown file's ProseMirror document, each node with its source range
  * - every contribution, by extension or by contribution point
  * - the events as they fire, with their values
+ * - how long typing takes and where the time goes, while the setting `devtools.measure` is on (default false)
  *
  * The setting `devtools.enabled` (default true) shows or removes the panel. Contributions and memory are recorded from
  * activation on, also while the panel is hidden; events only while it is shown.
@@ -28,7 +30,7 @@ export function devtools(extensions: readonly Extension[]): Extension[] {
 function devtoolsExtension(contributions: ContributionLog): Extension {
   return {
     id: 'devtools',
-    contributes: { configuration: { properties: { 'devtools.enabled': ENABLED_SETTING } } },
+    contributes: { configuration: { properties: { 'devtools.enabled': ENABLED_SETTING, 'devtools.measure': MEASURE_SETTING } } },
     activate(context) {
       const { project, window, workspace, visualEditor, preview, subscriptions } = context;
       const events = new EventLog();
@@ -44,10 +46,15 @@ function devtoolsExtension(contributions: ContributionLog): Extension {
         return { kind: 'rows', path, ...shown, source: (range) => describeValue(document.text.slice(range.from, range.to)) };
       };
       const side = window.registerSidePanel('devtools', { label: 'Devtools', icon: ICON, side: 'right', alignment: 'bottom' });
-      const panel = new DevtoolsPanel(side.body, {
+      const measuring = new SwitchedMeasuring(context, () => {
+        side.show(true);
+        panel.show('performance');
+      });
+      const panel: DevtoolsPanel = new DevtoolsPanel(side.body, {
         contributions,
         events,
         memory,
+        measuring,
         document: shownDocument,
         reveal: (selection) => window.showDocument(window.activeFile, { selection }),
       });
@@ -67,6 +74,8 @@ function devtoolsExtension(contributions: ContributionLog): Extension {
         window.registerStyleSheet(css),
         side,
         panel,
+        measuring,
+        measuring.onDidChange(() => changed('performance')),
         visualEditor.registerTiptapExtension(visualEditors.tiptapExtension),
         window.onDidChangeActiveFile(() => changed('document')),
         contributions.onDidChange(() => changed('contributions')),
@@ -85,6 +94,12 @@ const ENABLED_SETTING = {
   type: 'boolean',
   default: true,
   description: 'Whether the devtools panel is on the right rail: the memory of the Typst engine, the shown document, every contribution, the events while it is shown.',
+} as const;
+
+const MEASURE_SETTING = {
+  type: 'boolean',
+  default: false,
+  description: 'Whether to measure how long typing takes and where the time goes: the devtools\' Performance tab and the status bar show it. Nothing leaves the browser.',
 } as const;
 
 const ICON =
