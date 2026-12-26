@@ -7,6 +7,7 @@ import { calculateReferenceRenames } from './scan';
 import { ProjectPath } from '../../../core/paths/paths';
 
 const path = ProjectPath.of;
+const later = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 const ADVANCED = new URL('../../../../demo/examples/advanced/', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, ADVANCED), 'utf8');
@@ -47,15 +48,17 @@ describe('LabelIndex', () => {
     expect(index.referenceCount('intro')).toBe(0);
   });
 
-  it('follows edits, and tells listeners only when the labels changed', () => {
+  it('follows edits, and tells listeners only when the labels changed', async () => {
     const project = advanced();
     const index = new LabelIndex(project);
     const listener = vi.fn();
     index.onDidChange(listener);
     const method = project.document(path('/chapters/method.typ'))!;
     method.setText(method.text.replace('We generated', 'We made'), 'test');
+    await later();
     expect(listener).not.toHaveBeenCalled();
     method.setText(method.text.replace('= Method <method>', '= Approach <approach>'), 'test');
+    await later();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(index.labels().map((l) => l.name)).toContain('approach');
     expect(index.labels().find((l) => l.name === 'approach')?.title).toBe('Approach');
@@ -75,7 +78,7 @@ describe('LabelIndex', () => {
     expect(index.labels().map((l) => l.name)).not.toContain('appendix');
   });
 
-  it('picks up replaced files', () => {
+  it('picks up replaced files', async () => {
     const project = new Project(path('/main.typ'), { '/main.typ': 'See @method.\n' });
     const index = new LabelIndex(project);
     const listener = vi.fn();
@@ -83,6 +86,7 @@ describe('LabelIndex', () => {
     project.replace({ '/method.typ': '= Method <method>\n\nAs @intro says.\n' });
     expect(index.labels()).toEqual([{ name: 'method', kind: 'heading', title: 'Method', path: path('/method.typ') }]);
     expect(index.referenceCount('intro')).toBe(1);
+    await later();
     expect(listener).toHaveBeenCalledTimes(1);
     project.replace({});
     expect(index.labels()).toEqual([]);

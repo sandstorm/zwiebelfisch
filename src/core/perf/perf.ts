@@ -88,6 +88,7 @@ export const MEASUREMENTS = {
   'document.parse': "Parsing a document's text for the tree its readers share",
   'text.parse': 'Parsing a text for one reader alone',
   'project.files': 'Collecting the files for a compile',
+  'project.index': 'Reading changed files for a list of the project (labels, styles), after the frame',
   'compile.post': 'Handing the files to the engine worker',
   'compile.roundtrip': 'A compile, from handing it over to its answer',
   'compile.worker': 'A compile inside the worker',

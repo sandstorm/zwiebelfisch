@@ -1,34 +1,35 @@
 // TypstStyleIndex: the read model of the custom styles a project declares, kept up to date, and how a document imports
 // one. See styles in ../styles.ts.
-import type { Disposable } from '../../../core/disposable/disposable';
-import { EventEmitter, type Event } from '../../../core/event-emitter/event-emitter';
+import type { Event } from '../../../core/event-emitter/event-emitter';
 import { PathReference, ProjectPath } from '../../../core/paths/paths';
-import type { FileChange, Project } from '../../../core/project/project';
+import type { Project } from '../../../core/project/project';
+import { ProjectIndex, type Later } from '../../../core/project-index/project-index';
 import type { SourceOffset, TextChange, TypstDocument } from '../../../core/typst-document/typst-document';
 import { calculateImportChange } from '../../../core/typst-syntax/typst-syntax';
 import { scanStyles, type FoundStyle, type TypstStyle } from './discover';
 import { STYLES_FILE } from './new-style';
 
 /**
- * The styles of a project's Typst files. Every file is scanned once and again
- * whenever it changes; listeners hear about changes of the style list only,
- * not about every keystroke.
+ * The styles of a project's Typst files. Always current for who asks; listeners hear about changes of the style list
+ * only, `later` (see `ProjectIndex`).
  */
 export class TypstStyleIndex implements ProjectStyles {
-  private readonly scans = new Map<ProjectPath, FoundStyle[]>();
-  private readonly changed = new EventEmitter<void>();
-  readonly onDidChange: Event<void> = this.changed.event;
-  private list: TypstStyle[] = [];
-  private readonly subscription: Disposable;
+  private readonly index: ProjectIndex<FoundStyle[], TypstStyle>;
+  readonly onDidChange: Event<void>;
 
-  constructor(private readonly project: Project) {
-    for (const path of project.paths()) this.rescan(path);
-    this.list = this.collect();
-    this.subscription = project.onDidChangeFile((change) => this.update(change));
+  constructor(private readonly project: Project, later?: Later) {
+    this.index = new ProjectIndex(project, {
+      scan: (path) => {
+        const document = project.document(path);
+        return document ? scanStyles(document) : null;
+      },
+      entries: (styles, path) => styles.map((style) => ({ ...style, path })),
+    }, later);
+    this.onDidChange = this.index.onDidChange;
   }
 
   styles(): readonly TypstStyle[] {
-    return this.list;
+    return this.index.entries();
   }
 
   /** Imports are written relative to the document's (current) path, never into the file declaring the style. */
@@ -49,7 +50,7 @@ export class TypstStyleIndex implements ProjectStyles {
   /** Where "New style…" adds a style: the file declaring the most styles (the first of equals), else `/styles.typ`. */
   homeFile(): ProjectPath {
     const counts = new Map<ProjectPath, number>();
-    for (const style of this.list) counts.set(style.path, (counts.get(style.path) ?? 0) + 1);
+    for (const style of this.styles()) counts.set(style.path, (counts.get(style.path) ?? 0) + 1);
     let home = STYLES_FILE;
     let most = 0;
     for (const [path, count] of counts) if (count > most) [home, most] = [path, count];
@@ -58,32 +59,7 @@ export class TypstStyleIndex implements ProjectStyles {
 
   /** Stops following the project; listeners hear nothing more. */
   dispose(): void {
-    this.subscription.dispose();
-    this.changed.dispose();
-  }
-
-  private update(change: FileChange): void {
-    if (change.kind === 'rename') this.scans.delete(change.from);
-    if (change.kind === 'delete') this.scans.delete(change.path);
-    else this.rescan(change.path);
-    this.publish();
-  }
-
-  /** Recollects the style list and tells the listeners if it changed. */
-  private publish(): void {
-    const list = this.collect();
-    if (JSON.stringify(list) === JSON.stringify(this.list)) return;
-    this.list = list;
-    this.changed.fire();
-  }
-
-  private rescan(path: ProjectPath): void {
-    const document = this.project.document(path);
-    if (document) this.scans.set(path, scanStyles(document));
-  }
-
-  private collect(): TypstStyle[] {
-    return this.project.paths().flatMap((path) => this.scans.get(path)?.map((style) => ({ ...style, path })) ?? []);
+    this.index.dispose();
   }
 }
 

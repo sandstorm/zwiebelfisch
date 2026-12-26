@@ -8,6 +8,7 @@ import { ProjectPath } from '../../../core/paths/paths';
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 
 const path = ProjectPath.of;
+const later = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 const STYLES = '/// @style block Note\n#let note(body) = block(body)\n';
 
@@ -31,14 +32,16 @@ describe('TypstStyleIndex', () => {
     ]);
   });
 
-  it('lists the project styles and tells listeners when the list changes, not on every edit', () => {
+  it('lists the project styles and tells listeners when the list changes, not on every edit', async () => {
     const { project, index } = setup();
     expect(index.styles()).toEqual([{ name: 'note', kind: 'block', label: 'Note', path: path('/styles.typ') }]);
     const listener = vi.fn();
     index.onDidChange(listener);
     project.document(path('/main.typ'))!.setText('= Doc\n\nText\n', 'test');
+    await later();
     expect(listener).not.toHaveBeenCalled();
     project.document(path('/styles.typ'))!.setText(`${STYLES}/// @style inline Key\n#let key(body) = strong(body)\n`, 'test');
+    await later();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(index.styles().map((s) => s.name)).toEqual(['note', 'key']);
     project.apply({ kind: 'delete', path: path('/styles.typ') });

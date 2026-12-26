@@ -1,3 +1,4 @@
+import { afterFrame } from '../../hosts/after-frame/after-frame';
 import type { Extension } from '../../hosts/extension-host/extension-host';
 import css from './labels.css?inline';
 import { LabelIndex } from './model/label-index';
@@ -22,7 +23,7 @@ export function labels(): Extension {
     id: 'labels',
     activate(context) {
       context.subscriptions.push(context.window.registerStyleSheet(css));
-      const index = new LabelIndex(context.project);
+      const index = new LabelIndex(context.project, afterFrame);
       context.subscriptions.push(
         index,
         context.window.registerSearchProvider(labelSearch(index, context.project, context.window)),

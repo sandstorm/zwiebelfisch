@@ -1,43 +1,41 @@
 // LabelIndex: the read model of a project's labels and the references to them, kept up to date. See labels in ../labels.ts.
-import type { Disposable } from '../../../core/disposable/disposable';
-import { EventEmitter, type Event } from '../../../core/event-emitter/event-emitter';
+import type { Event } from '../../../core/event-emitter/event-emitter';
 import { ProjectPath } from '../../../core/paths/paths';
-import type { FileChange, Project } from '../../../core/project/project';
+import type { Project } from '../../../core/project/project';
+import { ProjectIndex, type Later } from '../../../core/project-index/project-index';
 import type { TypstDocument } from '../../../core/typst-document/typst-document';
 import { calculateReferenceRenames, scanBibliography, scanTypst, type FoundLabel, type Scan } from './scan';
 
 /**
  * The labels of a project's files — Typst labels (`<intro>`, with what they
  * label: a heading and its text, a figure and its caption, …) and the keys of
- * `.bib` bibliographies — and how often each is referenced. Every file is
- * scanned once and again whenever it changes; listeners hear about changes
- * of the label list only, not about every keystroke.
+ * `.bib` bibliographies — and how often each is referenced. Always current for who asks; listeners hear about changes of
+ * the label list only, `later` (see `ProjectIndex`).
  */
 export class LabelIndex implements ProjectLabels {
-  private readonly scans = new Map<ProjectPath, Scan>();
-  private readonly changed = new EventEmitter<void>();
-  readonly onDidChange: Event<void> = this.changed.event;
-  private list: LabelInfo[] = [];
-  private readonly subscription: Disposable;
+  private readonly index: ProjectIndex<Scan, LabelInfo>;
+  readonly onDidChange: Event<void>;
 
-  constructor(private readonly project: Project) {
-    for (const path of project.paths()) this.rescan(path);
-    this.list = this.collect();
-    this.subscription = project.onDidChangeFile((change) => this.update(change));
+  constructor(private readonly project: Project, later?: Later) {
+    this.index = new ProjectIndex(project, {
+      scan: (path) => this.scan(path),
+      entries: ({ labels }, path) => labels.map((label) => ({ ...label, path })),
+    }, later);
+    this.onDidChange = this.index.onDidChange;
   }
 
   labels(): readonly LabelInfo[] {
-    return this.list;
+    return this.index.entries();
   }
 
   referenceCount(name: string): number {
     let count = 0;
-    for (const scan of this.scans.values()) count += scan.references.get(name) ?? 0;
+    for (const scan of this.index.scans().values()) count += scan.references.get(name) ?? 0;
     return count;
   }
 
   renameReferences(from: string, to: string, except?: TypstDocument): void {
-    for (const [path, scan] of this.scans) {
+    for (const [path, scan] of this.index.scans()) {
       const document = this.project.document(path);
       if (!document || document === except || !scan.references.has(from)) continue;
       document.change(calculateReferenceRenames(document, from, to), RENAME_ORIGIN);
@@ -46,36 +44,15 @@ export class LabelIndex implements ProjectLabels {
 
   /** Stops following the project; listeners hear nothing more. */
   dispose(): void {
-    this.subscription.dispose();
-    this.changed.dispose();
+    this.index.dispose();
   }
 
-  private update(change: FileChange): void {
-    if (change.kind === 'rename') this.scans.delete(change.from);
-    if (change.kind === 'delete') this.scans.delete(change.path);
-    else this.rescan(change.path);
-    this.publish();
-  }
-
-  /** Recollects the label list and tells the listeners if it changed. */
-  private publish(): void {
-    const list = this.collect();
-    if (JSON.stringify(list) === JSON.stringify(this.list)) return;
-    this.list = list;
-    this.changed.fire();
-  }
-
-  private rescan(path: ProjectPath): void {
-    const content = this.project.content(path);
+  private scan(path: ProjectPath): Scan | null {
     const document = ProjectPath.isTypst(path) ? this.project.document(path) : undefined;
-    if (document) this.scans.set(path, scanTypst(document));
-    else if (ProjectPath.extension(path) === '.bib' && content !== undefined) {
-      this.scans.set(path, scanBibliography(typeof content === 'string' ? content : new TextDecoder().decode(content)));
-    }
-  }
-
-  private collect(): LabelInfo[] {
-    return this.project.paths().flatMap((path) => this.scans.get(path)?.labels.map((label) => ({ ...label, path })) ?? []);
+    if (document) return scanTypst(document);
+    const content = ProjectPath.extension(path) === '.bib' ? this.project.content(path) : undefined;
+    if (content === undefined) return null;
+    return scanBibliography(typeof content === 'string' ? content : new TextDecoder().decode(content));
   }
 }
 

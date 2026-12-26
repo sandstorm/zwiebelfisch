@@ -1,4 +1,5 @@
 // Measures what a user waits for: keys until their frame, and blocked frames. See devtools in ../devtools.ts.
+import { afterFrame } from '../../../hosts/after-frame/after-frame';
 import { Disposable } from '../../../core/disposable/disposable';
 import { perf } from '../../../core/perf/perf';
 
@@ -14,7 +15,7 @@ export function measureKeystrokes(doc: Document): Disposable {
     const name = editorOf(event);
     if (!name || !types(event)) return;
     const start = event.timeStamp;
-    afterFrame(view, () => perf.record(name, start, performance.now() - start));
+    afterFrame(() => perf.record(name, start, performance.now() - start));
   };
   // before the editors handle it
   view.addEventListener('keydown', onKeydown, { capture: true });
@@ -35,18 +36,6 @@ function editorOf(event: KeyboardEvent): 'type.visual' | 'type.source' | null {
 /** Whether `event` types or deletes text (no shortcut, no arrow key). */
 function types({ key, ctrlKey, metaKey }: KeyboardEvent): boolean {
   return !ctrlKey && !metaKey && (key.length === 1 || key === 'Enter' || key === 'Backspace' || key === 'Delete');
-}
-
-/** Calls `done` once the next frame is laid out and painted: a message posted before the paint arrives after it. */
-function afterFrame(view: Window, done: () => void): void {
-  view.requestAnimationFrame(() => {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => {
-      port1.close();
-      done();
-    };
-    port2.postMessage(null);
-  });
 }
 
 function observeBlockedFrames(): PerformanceObserver | null {

@@ -1,4 +1,5 @@
 import { SOURCE_EDITOR } from '../../hosts/source-editor/source-editor';
+import { afterFrame } from '../../hosts/after-frame/after-frame';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
 import css from './styles.css?inline';
 import { calculateNewStyleChange } from './model/new-style';
@@ -21,7 +22,7 @@ export function styles(): Extension {
     id: 'styles',
     activate(context) {
       context.subscriptions.push(context.window.registerStyleSheet(css));
-      const index = new TypstStyleIndex(context.project);
+      const index = new TypstStyleIndex(context.project, afterFrame);
       const applier = registerStyleApplier(context.visualEditor, index);
       context.subscriptions.push(
         index,

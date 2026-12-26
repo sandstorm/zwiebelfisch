@@ -2,7 +2,9 @@
 // Tests for the devtools extension (extensions/devtools/devtools.ts) in the widget, every extension instrumented
 // (preview mocked: no worker in jsdom; `engine.compiled(bytes)` tells the engine's memory after a compile).
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Editor } from '@tiptap/core';
 import { perf } from '../core/perf/perf';
+import { afterFrame } from '../hosts/after-frame/after-frame';
 import { createEditor, type EditorOptions } from './editor';
 
 const engine = vi.hoisted(() => {
@@ -236,5 +238,23 @@ describe('devtools', () => {
     // the labels, the styles and the Visual editor read it
     expect(names).toEqual(expect.arrayContaining(['listener.labels.project.onDidChangeFile', 'listener.styles.project.onDidChangeFile', 'convert.parse']));
     expect(names.filter((name) => name.endsWith('.parse') && !name.startsWith('convert'))).toEqual(['document.parse']);
+  });
+
+  it('reads the labels and styles after the frame of a key typed in the Visual editor, not before', async () => {
+    const source = '/// @style block Note\n#let note(body) = body\n\n= Hello <intro>\n\nSee @intro.';
+    const { host, editor } = mount({ source });
+    await new Promise<void>((resolve) => afterFrame(resolve));
+    const names: string[] = [];
+    const collecting = perf.collect(({ name }) => names.push(name));
+    const { editor: tiptap } = host.querySelector('.ProseMirror') as unknown as { editor: Editor };
+    tiptap.view.dispatch(tiptap.state.tr.insertText('!', tiptap.state.doc.content.size - 1));
+    expect(editor.source).toBe(`${source}!`);
+    expect(names).toContain('pm.transaction');
+    const late = ['document.parse', 'text.parse', 'project.index'];
+    expect(names.filter((name) => late.includes(name))).toEqual([]);
+    await new Promise<void>((resolve) => afterFrame(resolve));
+    collecting.dispose();
+    // the labels' scan parses, the styles' takes the same tree
+    expect(names.filter((name) => late.includes(name))).toEqual(['document.parse', 'project.index', 'project.index']);
   });
 });
