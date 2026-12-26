@@ -1,6 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
-import { callArguments, calleeName, children, trailingContent } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, calleeName, children, syntaxTree, trailingContent } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * `src` split into a note call's parts; null unless it is exactly one margin note call.
@@ -16,7 +15,7 @@ import { callArguments, calleeName, children, trailingContent } from '../../../c
  * the last `]`. Every other `margin-note` call is ordinary code.
  */
 export function parseNoteCall(src: string): NoteCall | null {
-  const hash = typstParser.parse(src).topNode.firstChild;
+  const hash = syntaxTree(src).topNode.firstChild;
   const call = hash?.nextSibling;
   if (hash?.name !== 'Hash' || hash.from !== 0 || call?.to !== src.length || call.nextSibling) return null;
   const syntax = noteCallSyntax(src, call);
@@ -79,7 +78,7 @@ export function noteCallSyntax(source: string, call: SyntaxNode): NoteCallSyntax
  * to exactly `to`.
  */
 export function isNoteCallAt(source: string, from: number, to: number): boolean {
-  const hash = typstParser.parse(source).resolveInner(from, 1);
+  const hash = syntaxTree(source).resolveInner(from, 1);
   const call = hash.nextSibling;
   return hash.name === 'Hash' && hash.from === from && isMarkup(hash.parent)
     && call?.from === from + 1 && call.to === to && noteCallSyntax(source, call) !== null;

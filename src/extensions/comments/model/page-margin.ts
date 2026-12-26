@@ -1,9 +1,8 @@
 // Page margins that leave room for margin notes (a drafting 0.2.2 workaround). See calculateMarginNoteChanges in
 // add-margin-note.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { children } from '../../../core/typst-syntax/typst-syntax';
+import { children, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * Page margins that `drafting` 0.2.2 can place notes in: it crashes on a page margin that is a single length, or a
@@ -15,7 +14,7 @@ import { children } from '../../../core/typst-syntax/typst-syntax';
  */
 export function calculatePageMarginChanges(text: string): TextChange[] {
   const changes: TextChange[] = [];
-  for (let node = typstParser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
     const margin = node.name === 'SetRule' && name(text, node) === 'page' ? namedArgument(text, node.getChild('Args'), 'margin') : null;
     const uniform = margin ? uniformMargin(text, margin) : null;
     if (margin && uniform !== null) {

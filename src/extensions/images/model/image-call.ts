@@ -2,8 +2,8 @@
 // (a figure's body). An edit replaces only the text of the argument it touches, so a resize is a minimal source
 // change. See images in ../images.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { imageCallRange } from './markers';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /** The source of argument `name` of the image call `call` (also inside `annotated(..)`), or null if it has none. */
 export function imageArg(call: string, name: string): string | null {
@@ -86,7 +86,7 @@ interface NamedArg {
 /** The argument list of the call in `source` (markup form), if it is exactly one closed `#image(..)` call. */
 function imageCallArgs(source: string): SyntaxNode | null {
   if (!/^#image\(/.test(source)) return null;
-  const func = typstParser.parse(source).topNode.getChild('FuncCall');
+  const func = syntaxTree(source).topNode.getChild('FuncCall');
   const args = func?.getChild('Args');
   return args?.lastChild?.name === 'RightParen' && func!.to === source.length ? args : null;
 }

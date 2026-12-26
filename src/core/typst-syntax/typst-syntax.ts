@@ -118,7 +118,7 @@ export interface ImportRequest {
  */
 export function calculateImportChange(text: string, request: ImportRequest): TextChange | null {
   const use = request.use ?? text.length;
-  for (let node = typstParser.parse(text).topNode.firstChild; node && node.to <= use; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node && node.to <= use; node = node.nextSibling) {
     if (node.name !== 'ModuleImport' || !importsModule(text, node, request)) continue;
     const change = extend(text, node, request.name);
     if (change !== undefined) return change;
@@ -139,7 +139,7 @@ export interface ImportedName {
 /** The names the item lists of the imports in Typst `text` that end before `use` (default: the end) bind, in order. */
 export function importedNames(text: string, use: SourceOffset = SourceOffset.of(text.length)): ImportedName[] {
   const names: ImportedName[] = [];
-  for (let node = typstParser.parse(text).topNode.firstChild; node && node.to <= use; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node && node.to <= use; node = node.nextSibling) {
     const str = node.name === 'ModuleImport' ? node.getChild('Str') : null;
     if (str) names.push(...namesOf(text, node, text.slice(str.from + 1, str.to - 1)));
   }
@@ -232,7 +232,7 @@ export function quote(text: string): string {
 export function isEmbeddable(code: string): boolean {
   if (code.trim() !== code || code === '') return false;
   const markup = `#${code}`;
-  const tree = typstParser.parse(markup);
+  const tree = syntaxTree(markup);
   const hash = tree.topNode.firstChild;
   const expression = hash?.name === 'Hash' ? hash.nextSibling : null;
   const whole = expression?.from === 1 && expression.to === markup.length && !expression.nextSibling;

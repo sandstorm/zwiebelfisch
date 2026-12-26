@@ -1,8 +1,8 @@
 // Numbered markers on an image: `annotated(image("shot.png", ..), (12%, 20%), ..)`, read and written as source text,
 // and the Typst functions drawing them. See images in ../images.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { SourceOffset, type TextChange } from '../../../core/typst-document/typst-document';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /** A marker's place on the image: percent of the image's width (`x`) and height (`y`) from its top left corner. */
 export interface Marker {
@@ -104,7 +104,7 @@ function parseAnnotated(src: string): { image: { from: number; to: number }; mar
 
 /** The arguments of the call `source` (markup form) is, if it is exactly one closed call. */
 function closedCallArgs(source: string): SyntaxNode[] | null {
-  const func = typstParser.parse(source).topNode.getChild('FuncCall');
+  const func = syntaxTree(source).topNode.getChild('FuncCall');
   const args = func?.getChild('Args');
   return func?.to === source.length && args?.lastChild?.name === 'RightParen' ? argNodes(args) : null;
 }

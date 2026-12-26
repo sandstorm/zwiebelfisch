@@ -1,9 +1,8 @@
 // The source edits for a new margin note (and its import). See comments in ../comments.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { DRAFTING, isNoteCallAt, MARGIN_NOTE, NOTE_HEAD, printNoteCall, rangeNoteSyntax } from './margin-note-syntax';
 import { SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { calculateImportChange, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { calculateImportChange, syntaxTree, withHash } from '../../../core/typst-syntax/typst-syntax';
 import { calculatePageMarginChanges } from './page-margin';
 
 /**
@@ -35,7 +34,7 @@ export interface MarginNoteChanges {
 /** Whether `range` holds (part of) a statement whose scope a note around it would change: one in the markup the selection is in. */
 function holdsStatements(text: string, { from, to }: { from: number; to: number }): boolean {
   let found = false;
-  typstParser.parse(text).iterate({
+  syntaxTree(text).iterate({
     from,
     to,
     enter: ({ node }) => {
@@ -69,7 +68,7 @@ function noteEdit(text: string, range: { from: number; to: number }): TextChange
  * keeps its source when the Visual editor prints it again.
  */
 function aroundFormatting(text: string, { from, to }: { from: number; to: number }): { from: number; to: number } {
-  const tree = typstParser.parse(text);
+  const tree = syntaxTree(text);
   for (let grown = from < to; grown; ) {
     grown = false;
     tree.iterate({
@@ -132,7 +131,7 @@ function withImport(text: string, changes: TextChange[]): TextChange[] {
  * when it stands alone there).
  */
 function laterImport(text: string, use: number): { statement: SourceRange; removed: SourceRange } | null {
-  for (let node = typstParser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== 'ModuleImport' || node.to <= use || marginNoteImport(text, SourceOffset.of(node.to))) continue;
     const statement = withHash(node);
     const start = text.lastIndexOf('\n', statement.from - 1) + 1;

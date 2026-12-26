@@ -1,12 +1,12 @@
 // The headings of Typst source with their level, words and place (search everywhere lists them). See headings in
 // ../headings.ts.
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { SourceRange } from '../../../core/typst-document/typst-document';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /** Every heading of `text` in source order (`= Title` markup; headings with empty text left out). */
 export function findHeadings(text: string): FoundHeading[] {
   const headings: FoundHeading[] = [];
-  typstParser.parse(text).iterate({
+  syntaxTree(text).iterate({
     enter: (node) => {
       if (node.name !== 'Heading') return;
       const markup = node.node.getChild('Markup');

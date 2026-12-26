@@ -1,7 +1,7 @@
 // Style discovery: the functions a Typst file declares as block or inline styles (`/// @style …`). See styles in ../styles.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import type { ProjectPath } from '../../../core/paths/paths';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * The styles `text` declares, in source order: a top-level `#let name(body) = …`
@@ -15,7 +15,7 @@ export function scanStyles(text: string): FoundStyle[] {
   if (!text.includes('@style')) return [];
   const styles: FoundStyle[] = [];
   let declared: Declaration | null = null;
-  for (let node = typstParser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
     const name = node.name === 'LetBinding' && declared ? styleFunction(text, node) : null;
     if (name) styles.push({ name, kind: declared!.kind, label: declared!.label || name });
     declared = nextDeclaration(text, node, declared);

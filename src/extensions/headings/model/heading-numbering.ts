@@ -1,9 +1,9 @@
 // Heading numbers as Typst computes them, and the change that switches numbering on or off. Pure: works on Typst
 // code, not on an editor's document. See headings in ../headings.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
 import { numberingFormatter } from './numbering';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * Numbers headings in document order as Typst's heading counter does, following the `#set heading(numbering: ..)`
@@ -162,7 +162,7 @@ function step(counter: number[], level: number): void {
 
 function topLevelHeadingRules(text: string): FoundRule[] {
   const rules: FoundRule[] = [];
-  for (let node = typstParser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
     const rule = node.name === 'Hash' ? node.nextSibling : null;
     if (rule?.name !== 'SetRule' || !/^set\s+heading\b/.test(text.slice(rule.from, rule.to))) continue;
     rules.push({ rule: { from: node.from, to: rule.to }, before: node.prevSibling, after: rule.nextSibling });
@@ -214,7 +214,7 @@ function isLineBreak(text: string, node: SyntaxNode | null): boolean {
 /** Where the code the document starts with ends (`#set`, `#import`, … with comments between), or null without any. */
 function leadingCodeEnd(text: string): number | null {
   let end: number | null = null;
-  for (let node = typstParser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
     if (node.name === 'Hash' && node.nextSibling) {
       node = node.nextSibling;
       end = node.to;

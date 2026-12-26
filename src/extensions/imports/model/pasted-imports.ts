@@ -1,8 +1,7 @@
 // What copied Typst needs imported, and the imports pasted Typst gets. See imports in ../imports.ts.
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { PathReference, ProjectPath } from '../../../core/paths/paths';
 import { minimalChange, SourceOffset, type SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { calculateImportChange, importedNames, quote } from '../../../core/typst-syntax/typst-syntax';
+import { calculateImportChange, importedNames, quote, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /** An import copied Typst needs: the module (a project file's path, or a package as written) and the item as written (`a as b`). */
 export interface CopiedImport {
@@ -81,7 +80,7 @@ function importChange(text: string, file: ProjectPath, module: string, item: str
 /** The names Typst `text` uses in code and math: identifiers, not the fields after a dot nor argument names. */
 function namesUsed(text: string): Set<string> {
   const names = new Set<string>();
-  typstParser.parse(text).iterate({
+  syntaxTree(text).iterate({
     enter: (node) => {
       const parent = node.node.parent;
       const field = parent?.name === 'FieldAccess' && node.node.prevSibling?.name === 'Dot';
@@ -95,7 +94,7 @@ function namesUsed(text: string): Set<string> {
 /** The names Typst `text` binds at its top level: imported (by name) and defined with `#let`. */
 function namesBound(text: string): Set<string> {
   const names = new Set(importedNames(text).map((imported) => imported.binding));
-  for (let node = typstParser.parse(text).topNode.firstChild; node; node = node.nextSibling) {
+  for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
     if (node.name !== 'LetBinding') continue;
     const name = node.getChild('Ident') ?? node.getChild('Closure')?.getChild('Ident');
     if (name) names.add(text.slice(name.from, name.to));

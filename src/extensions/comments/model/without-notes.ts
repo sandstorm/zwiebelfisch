@@ -1,9 +1,9 @@
 // What to compile for a PDF without comments. See registerIncludeComments in ../preview/preview.ts.
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import type { FileContent } from '../../../core/project/project';
 import type { PdfEntry } from '../../../core/typst-engine/typst-engine';
 import { noteCallSyntax } from './margin-note-syntax';
 import { includingMain, noteDefaultsPrelude } from './note-defaults';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * The project as compiled for a PDF without comments; the documents themselves are not touched.
@@ -28,7 +28,7 @@ export function withoutNotes(files: Record<string, FileContent>, main: string): 
 /** `text` with every margin note call removed, keeping the text of range notes. */
 function stripNotes(text: string): string {
   const cuts: [number, number][] = [];
-  typstParser.parse(text).iterate({
+  syntaxTree(text).iterate({
     enter: (node) => {
       const hash = node.node.prevSibling;
       if (node.name !== 'FuncCall' || hash?.name !== 'Hash' || hash.to !== node.from) return;

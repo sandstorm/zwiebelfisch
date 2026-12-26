@@ -1,14 +1,13 @@
 // The figures of Typst source with their caption, kind and label (search everywhere lists them). See figures in
 // ../figures.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
-import { callArguments, calleeName, namedArgument } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, calleeName, namedArgument, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 
 /** Every `#figure(..)` of `text` in markup, in source order, that has a caption or a label. */
 export function findFigures(text: string): FoundFigure[] {
   const figures: FoundFigure[] = [];
-  typstParser.parse(text).iterate({
+  syntaxTree(text).iterate({
     enter: (node) => {
       const hash = node.node.prevSibling;
       if (node.name !== 'FuncCall' || hash?.name !== 'Hash' || hash.to !== node.from || calleeName(node.node, text) !== 'figure') return;

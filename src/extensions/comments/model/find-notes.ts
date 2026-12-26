@@ -1,14 +1,14 @@
 // The margin notes of Typst source as threads, for search everywhere. See commentSearch in
 // ../window/comment-search.ts.
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 import { noteCallSyntax } from './margin-note-syntax';
 import { readThread, type NoteMessage } from './note-thread';
+import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 
 /** Every margin note of `text` (as the Visual editor knows them) with at least one message, in source order. */
 export function findNotes(text: string): FoundNote[] {
   const notes: FoundNote[] = [];
-  typstParser.parse(text).iterate({
+  syntaxTree(text).iterate({
     enter: (node) => {
       const hash = node.node.prevSibling;
       if (node.name !== 'FuncCall' || hash?.name !== 'Hash' || hash.to !== node.from) return;

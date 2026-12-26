@@ -1,12 +1,11 @@
 // Parsing Typst text into the Visual editor's document (TypstToProseMirrorParser). See typst-conversion.ts.
 import type { SyntaxNode } from '@lezer/common';
 import type { Mark, Node, Schema } from '@tiptap/pm/model';
-import { typstParser } from 'codemirror-lang-typst/lezer';
 import type { PlacedNode, TypstParseContext } from './typst-conversion';
 import type { TypstConversions } from './typst-conversions';
 import { type BlockLabel, labelAfterBlock, splitTrailingLabel } from './labels';
 import { layout } from './unchanged-nodes';
-import { calleeName, children } from '../../../core/typst-syntax/typst-syntax';
+import { calleeName, children, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 import { type SourceOffset, SourceRange } from '../../../core/typst-document/typst-document';
 
 /**
@@ -32,7 +31,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
 
   document(): Node {
     const { schema, source } = this;
-    const segments = this.segment(children(typstParser.parse(source).topNode));
+    const segments = this.segment(children(syntaxTree(source).topNode));
     if (segments.length === 0) {
       return schema.nodes.doc.create({ lead: source, trail: '' }, [this.textblock({ type: 'paragraph', attrs: { src: '' } }, 0, [])]);
     }
@@ -63,7 +62,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
     // a parser of its own: the body's blocks print `src`, which the serializer indents again
     const parser = new TypstToProseMirrorParser(this.schema, src, this.grammar);
     if (src === '') return { content: [parser.textblock({ type: 'paragraph', attrs: { src } }, 0, [])], src, indent };
-    const segments = parser.segment(children(typstParser.parse(src).topNode));
+    const segments = parser.segment(children(syntaxTree(src).topNode));
     const covers = segments.length > 0 && segments[0].from === 0 && end(segments.at(-1)!) === src.length;
     return { content: covers ? parser.blocksOf(segments) : [this.schema.nodes.rawBlock.create({ src })], src, indent };
   }
