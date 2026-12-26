@@ -14,11 +14,10 @@ function activate(document: TypstDocument | null): (id: string) => void {
   };
   const window = {
     activeTextEditor: document && { document },
-    registerSearchProvider: () => new Disposable(() => {}),
     registerStyleSheet: () => new Disposable(() => {}),
     registerMenuItem: () => new Disposable(() => {}),
   };
-  headings().activate({ commands, window, visualEditor: new VisualEditorHost(), subscriptions: [] } as unknown as ExtensionContext);
+  headings().activate({ commands, window, extensions: { getExtension: () => undefined }, visualEditor: new VisualEditorHost(), subscriptions: [] } as unknown as ExtensionContext);
   return (id) => registered.get(id)!();
 }
 

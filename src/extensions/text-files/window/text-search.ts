@@ -2,7 +2,8 @@
 import { ProjectPath } from '../../../core/paths/paths';
 import type { FileContent, Project } from '../../../core/project/project';
 import { SourceRange } from '../../../core/typst-document/typst-document';
-import type { SearchItem, SearchProvider, WindowApi } from '../../../hosts/window/window';
+import type { WindowApi } from '../../../hosts/window/window';
+import type { SearchItem, SearchProvider } from '../../search-everywhere/search-everywhere-api';
 import { findText, type TextMatch } from '../model/find-text';
 
 /**

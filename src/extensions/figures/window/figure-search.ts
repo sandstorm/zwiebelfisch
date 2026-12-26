@@ -1,7 +1,8 @@
 // The figures of every Typst file in search everywhere. See figures in ../figures.ts.
 import { ProjectPath } from '../../../core/paths/paths';
 import type { Project } from '../../../core/project/project';
-import type { SearchProvider, WindowApi } from '../../../hosts/window/window';
+import type { WindowApi } from '../../../hosts/window/window';
+import type { SearchProvider } from '../../search-everywhere/search-everywhere-api';
 import { findFigures, type FoundFigure } from '../model/find-figures';
 
 /**

@@ -107,7 +107,7 @@ activate({ workspace, subscriptions }) {
   columns: (auto, auto, 1fr),
   table.header[`context.`][Host][What it offers],
   [`commands`], [`hosts/commands`], [`registerCommand`; keys via `contributes.keybindings`],
-  [`window`], [`hosts/window`], [`registerMenuItem`, `registerSidePanel`, `registerTitleBarItem`, `registerStatusBarItem`, `registerEditorProvider`, `registerFileDecorationProvider`, `registerSearchProvider`, `registerStyleSheet`, `registerEditorHeaderFooter`],
+  [`window`], [`hosts/window`], [`registerMenuItem`, `registerSidePanel`, `registerTitleBarItem`, `registerStatusBarItem`, `registerEditorProvider`, `registerFileDecorationProvider`, `registerStyleSheet`, `registerEditorHeaderFooter`],
   [`workspace`], [`hosts/extension-host/workspace`], [`contributes.configuration`; `applyEdit`, `fs.stat`, `fs.readFile`, `registerFileSystemProvider`],
   [`languages`], [`hosts/languages`], [`registerDocumentLinkProvider`, `registerDocumentDropEditProvider`, `registerDocumentPasteEditProvider`; languages via `contributes.languages`],
   [`scm`], [`hosts/scm`], [`registerSourceControl` (with an optional `quickDiffProvider` and `historyProvider`)],
@@ -386,11 +386,12 @@ activate({ window, subscriptions }) {
 
 == Search providers <architecture-extensions-search>
 
-`window.registerSearchProvider(provider)`: a group of results in search everywhere (⌘P), found by a query or by typing its `prefix` first.
+`registerProvider(provider)` of the `search-everywhere` extension: a group of results in search everywhere (⌘P), found by a query or by typing its `prefix` first.
 
 ```ts
-activate({ window, project, subscriptions }) {
-  subscriptions.push(window.registerSearchProvider({
+activate({ extensions, window, project, subscriptions }) {
+  const everywhere = extensions.getExtension(SEARCH_EVERYWHERE);
+  if (everywhere) subscriptions.push(everywhere.exports.registerProvider({
     id: 'todos', label: 'TODOs', prefix: '!', order: 65,
     provideItems: (query) => findTodos(project, query).map((todo) => ({
       label: todo.text,

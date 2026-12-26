@@ -2,7 +2,8 @@
 import { ProjectPath } from '../../../core/paths/paths';
 import type { Project } from '../../../core/project/project';
 import { VISUAL_EDITOR } from '../../../hosts/visual-editor/visual-editor';
-import type { SearchProvider, WindowApi } from '../../../hosts/window/window';
+import type { WindowApi } from '../../../hosts/window/window';
+import type { SearchProvider } from '../../search-everywhere/search-everywhere-api';
 import { findNotes, type FoundNote } from '../model/find-notes';
 import { firstWords } from '../model/note-thread';
 import type { NoteCards } from './window';

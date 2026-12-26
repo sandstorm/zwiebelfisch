@@ -1,6 +1,7 @@
 // The settings in search everywhere: switch a boolean, pick one of an enum's values. See searchEverywhere in
 // ../search-everywhere.ts.
-import type { QuickPickItem, SearchItem, SearchProvider, WindowApi } from '../../../hosts/window/window';
+import type { QuickPickItem, WindowApi } from '../../../hosts/window/window';
+import type { SearchItem, SearchProvider } from '../search-everywhere-api';
 import type { ConfigurationProperty, Workspace } from '../../../hosts/extension-host/workspace/workspace';
 
 /**

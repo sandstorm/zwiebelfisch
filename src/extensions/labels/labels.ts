@@ -1,4 +1,5 @@
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { SEARCH_EVERYWHERE } from '../search-everywhere/search-everywhere-api';
 import css from './labels.css?inline';
 import { LabelIndex } from './model/label-index';
 import { renamePastedLabels } from './model/pasted-labels';
@@ -25,7 +26,6 @@ export function labels(): Extension {
       const index = new LabelIndex(context.project);
       context.subscriptions.push(
         index,
-        context.window.registerSearchProvider(labelSearch(index, context.project, context.window)),
         context.languages.registerDocumentLinkProvider({ language: 'typst' }, new LabelLinks(index, context.project)),
         context.languages.registerDocumentPasteEditProvider(
           { language: 'typst' },
@@ -35,6 +35,8 @@ export function labels(): Extension {
         registerReferences(context.visualEditor, { labels: index, prompts: context.window }),
         registerLabelButtons(context, { labels: index, prompts: context.window }),
       );
+      const everywhere = context.extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) context.subscriptions.push(everywhere.exports.registerProvider(labelSearch(index, context.project, context.window)));
     },
   };
 }

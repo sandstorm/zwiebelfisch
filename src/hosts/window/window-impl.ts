@@ -23,7 +23,7 @@ import { QuickInput } from './quick-input/quick-input';
 import { showSaveDialog } from './save-dialog/save-dialog';
 import { StyleSheets } from './style-sheets/style-sheets';
 import css from './window.css?inline';
-import type { WindowApi, MessageItem, MessageOptions, InputBoxOptions, QuickPick, QuickPickItem, QuickPickOptions, SearchProvider, SaveDialogOptions, ContextMenuOptions, ProgressOptions, StatusBarPlacement, TitleBarPlacement, FileDecoration, FileDecorationProvider, EditorProviderOptions, EditorProvider, TextEditor, TextEditorSelectionChangeEvent, DocumentShowOptions, SidePanel, SidePanelOptions, WindowOptions } from './window';
+import type { WindowApi, MessageItem, MessageOptions, InputBoxOptions, QuickPick, QuickPickItem, QuickPickOptions, SaveDialogOptions, ContextMenuOptions, ProgressOptions, StatusBarPlacement, TitleBarPlacement, FileDecoration, FileDecorationProvider, EditorProviderOptions, EditorProvider, TextEditor, TextEditorSelectionChangeEvent, DocumentShowOptions, SidePanel, SidePanelOptions, WindowOptions } from './window';
 
 /**
  * The `WindowApi` of one widget on `options.host`: its regions (the title bar with "View", the sides with their panels,
@@ -52,7 +52,6 @@ export class WindowHost implements WindowApi {
   readonly #progress: ProgressIndicators;
   readonly #editors: Editors;
   readonly #fileDecorations = new FileDecorations();
-  readonly #searchProviders = new Set<SearchProvider>();
   readonly #shown = new EventEmitter<ProjectPath>();
   readonly #subscriptions: Disposable;
   readonly onDidChangeFileDecorations = this.#fileDecorations.onDidChange;
@@ -162,16 +161,6 @@ export class WindowHost implements WindowApi {
     return this.#progress.run(options, task);
   }
 
-  registerSearchProvider(provider: SearchProvider): Disposable {
-    if (this.getSearchProviders().some((other) => other.id === provider.id)) throw new Error(`There is a search provider ${provider.id} already`);
-    this.#searchProviders.add(provider);
-    return new Disposable(() => this.#searchProviders.delete(provider));
-  }
-
-  getSearchProviders(): readonly SearchProvider[] {
-    return [...this.#searchProviders];
-  }
-
   registerStatusBarItem(element: HTMLElement, placement: StatusBarPlacement): Disposable {
     return this.#statusBar.add(element, placement);
   }
@@ -252,7 +241,6 @@ export class WindowHost implements WindowApi {
   }
 
   dispose(): void {
-    this.#searchProviders.clear();
     Disposable.from(this.#subscriptions, this.#notifications, this.#quickInput, this.#contextMenu, this.#progress, this.#editors, this.#fileDecorations, this.#tabs, this.#viewMenu, this.#menus, this.#drops).dispose();
     this.#shown.dispose();
     const { host } = this.options;

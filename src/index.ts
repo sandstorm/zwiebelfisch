@@ -17,6 +17,7 @@ export { extensionId, type ActivatedExtension, type ExtensionContext, type Exten
 export { HELP, type HelpApi, type HelpLink, type HelpRow, type HelpSection, type HelpSheet } from './extensions/help/help-api';
 export { IMPORTS, type ImportsApi, type ImportSource } from './extensions/imports/imports-api';
 export { PDF_EXPORT, type PdfExportApi, type PdfExportOption } from './extensions/pdf-export/pdf-export-api';
+export { SEARCH_EVERYWHERE, type SearchEverywhereApi, type SearchItem, type SearchProvider } from './extensions/search-everywhere/search-everywhere-api';
 export type { Command, Commands, MenuContext, MenuItem } from './hosts/commands/commands';
 export type {
   EditorDocument,

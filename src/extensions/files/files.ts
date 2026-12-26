@@ -3,6 +3,7 @@ import { ProjectPath } from '../../core/paths/paths';
 import type { MenuContext } from '../../hosts/commands/commands';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
 import { FilePermission } from '../../hosts/extension-host/workspace/workspace';
+import { SEARCH_EVERYWHERE } from '../search-everywhere/search-everywhere-api';
 import css from './files.css?inline';
 import { fileInfoEditor } from './window/file-info';
 import { CONTEXT_MENU, FilePanel, NEW_FILE_MENU } from './window/file-panel';
@@ -34,7 +35,7 @@ export function files(): Extension {
       keybindings: [{ command: 'workbench.view.files', key: 'Alt+Digit1', mac: 'Ctrl+Digit1', linux: '' }],
     },
     activate(context) {
-      const { project, window, workspace, subscriptions } = context;
+      const { project, extensions, window, workspace, subscriptions } = context;
       const mode = () => workspace.getConfiguration('files').get<PanelMode>('panel', 'auto');
       const side = window.registerSidePanel('files', { label: 'Files', icon: FILES_ICON, order: 10 });
       const state = () => ({ paths: project.paths(), main: project.main, active: window.activeFile });
@@ -72,7 +73,6 @@ export function files(): Extension {
         window.registerEditorProvider('files.file', fileInfoEditor, { filenamePattern: '*', displayName: 'File', priority: 'fallback' }),
         new Disposable(() => drops?.dispose()),
         registerOperations(context, panel),
-        window.registerSearchProvider(fileSearch(project, window)),
         window.onDidChangeActiveFile(render),
         project.onDidChangeMain(() => panel.render(state())),
         window.onDidChangeFileDecorations(() => panel.render(state())),
@@ -81,6 +81,8 @@ export function files(): Extension {
           if (event.affectsConfiguration('files.panel')) render();
         }),
       );
+      const everywhere = extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) subscriptions.push(everywhere.exports.registerProvider(fileSearch(project, window)));
     },
   };
 }

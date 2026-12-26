@@ -1,7 +1,8 @@
 // The project's labels in search everywhere. See labels in ../labels.ts.
 import { ProjectPath } from '../../../core/paths/paths';
 import type { Project } from '../../../core/project/project';
-import type { SearchProvider, WindowApi } from '../../../hosts/window/window';
+import type { WindowApi } from '../../../hosts/window/window';
+import type { SearchProvider } from '../../search-everywhere/search-everywhere-api';
 import { describeLabel } from '../model/label-description';
 import type { ProjectLabels } from '../model/label-index';
 import { findLabel, type LabelKind } from '../model/scan';

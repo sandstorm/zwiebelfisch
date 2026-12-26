@@ -1,7 +1,7 @@
 // The commands in search everywhere: those declared for people (`commands.getCommands`), by their titles. See
 // searchEverywhere in ../search-everywhere.ts.
 import type { Commands } from '../../../hosts/commands/commands';
-import type { SearchProvider } from '../../../hosts/window/window';
+import type { SearchProvider } from '../search-everywhere-api';
 
 /**
  * "Commands" (prefix `>`): every declared command that is registered, as "Category: Title" with its key; picking one

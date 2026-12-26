@@ -1,5 +1,6 @@
 import type { Extension } from '../../hosts/extension-host/extension-host';
 import { PDF_EXPORT } from '../pdf-export/pdf-export-api';
+import { SEARCH_EVERYWHERE } from '../search-everywhere/search-everywhere-api';
 import css from './comments.css?inline';
 import { registerIncludeComments, registerShowComments } from './preview/preview';
 import { registerCommentButtons, registerMarginNotes } from './visual-editor/margin-notes';
@@ -14,7 +15,7 @@ import { ADD_COMMENT, registerAddComment } from './window/window';
  * - "Comment" (`comments.addComment`, Ctrl/Cmd+Alt+M) in the Visual editor's toolbar and the Source tab's tab bar
  * - in the Visual editor, a note's thread in a card floating at its marker; replies are signed as the window's
  *   `user`, and only own messages can be edited
- * - the notes in search everywhere (prefix `!`)
+ * - the notes in search everywhere (prefix `!`; with the search-everywhere extension)
  * - the PDF export option `comments.include` (default off; with the pdf-export extension) and the view option `comments.show` (default on, preview only)
  */
 export function comments(): Extension {
@@ -38,8 +39,9 @@ export function comments(): Extension {
         notes,
         registerAddComment(context, notes),
         registerShowComments(preview, project),
-        window.registerSearchProvider(commentSearch(context, notes)),
       );
+      const everywhere = extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) subscriptions.push(everywhere.exports.registerProvider(commentSearch(context, notes)));
       const pdfExport = extensions.getExtension(PDF_EXPORT);
       if (pdfExport) subscriptions.push(registerIncludeComments(pdfExport.exports, project));
     },

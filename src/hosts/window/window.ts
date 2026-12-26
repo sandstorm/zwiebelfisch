@@ -1,4 +1,3 @@
-import type { CancellationToken } from '../../core/cancellation/cancellation';
 import type { Disposable } from '../../core/disposable/disposable';
 import type { Event } from '../../core/event-emitter/event-emitter';
 import type { ProjectPath } from '../../core/paths/paths';
@@ -13,7 +12,7 @@ import type { CommandsHost, MenuContext, MenuItem } from '../commands/commands';
  * Extensions use it to:
  * - tell and ask: messages, input boxes, quick picks, a save dialog, context menus, progress
  * - fill places: side panels, the title bar, the status bar, the editing area (editors), the editor header and footer, menus,
- *   file decorations, search providers, style sheets
+ *   file decorations, style sheets
  * - open files, and follow which file and which Typst editor the user works in
  */
 export interface WindowApi {
@@ -77,13 +76,6 @@ export interface WindowApi {
    * `window.withProgress`, without reports); resolves or rejects as it does.
    */
   withProgress<R>(options: ProgressOptions, task: () => Promise<R>): Promise<R>;
-  /**
-   * Adds what `provider` finds to search everywhere (the searchEverywhere extension's, double Shift) until disposed: a
-   * group of results under `provider.label`. `provider.id` is unique.
-   */
-  registerSearchProvider(provider: SearchProvider): Disposable;
-  /** The search providers registered now, in registration order, for whoever shows search everywhere. */
-  getSearchProviders(): readonly SearchProvider[];
 
   /**
    * Puts `element` into the status bar below everything, until disposed: on the side `placement.alignment` says, the
@@ -365,44 +357,6 @@ export interface QuickPickHighlights {
   readonly label?: readonly (readonly [number, number])[];
   readonly description?: readonly (readonly [number, number])[];
   readonly detail?: readonly (readonly [number, number])[];
-}
-
-/**
- * One kind of thing search everywhere finds (files, headings, commands, …), shown as a group of its own (VS Code's
- * quick access providers, in one list as JetBrains' "Search Everywhere").
- */
-export interface SearchProvider {
-  /** `<extension>.<name>`, unique. */
-  readonly id: string;
-  /** The group's heading ("Headings"), and its name in the prefix hint. */
-  readonly label: string;
-  /**
-   * Typed first, narrows the search to the providers with this prefix (`#`), and they show more results. Without:
-   * only in the search over everything.
-   */
-  readonly prefix?: string;
-  /** The group's place (lower first; default 100; equal: by `id`). */
-  readonly order?: number;
-  /**
-   * The items for `query` (the text after the prefix, trimmed; '' at first), asked again whenever it changes. Items
-   * without `highlights` are matched by the search (fuzzily, against the label, else the description): return every
-   * candidate. Items with `highlights` were matched by the provider and are shown as they are, in its order (text
-   * search). May be async: check `token` between steps and stop once it is cancelled (the user typed on, or closed
-   * the search).
-   */
-  provideItems(query: string, token: CancellationToken): readonly SearchItem[] | Promise<readonly SearchItem[]>;
-}
-
-/**
- * A result of search everywhere: what it shows (as a quick pick item; with `highlights` the provider matched the
- * query itself: the item is shown as given, not matched again) and what picking it does.
- */
-export interface SearchItem extends QuickPickItem {
-  /**
-   * Opens, runs or applies what the item stands for. Called once the search is closed and the focus is back where it
-   * was, still within the user's key press or click (a file picker may open).
-   */
-  accept(): void | Promise<unknown>;
 }
 
 /** What `showSaveDialog` asks (VS Code's SaveDialogOptions). */

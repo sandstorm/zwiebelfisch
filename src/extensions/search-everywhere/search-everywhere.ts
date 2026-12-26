@@ -1,10 +1,11 @@
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { SEARCH_EVERYWHERE, type SearchEverywhereApi } from './search-everywhere-api';
 import { commandSearch } from './window/command-search';
 import { SearchPick } from './window/search-pick';
 import { settingSearch } from './window/setting-search';
 
 /**
- * Search everywhere: one quick pick over everything the search providers find (`window.registerSearchProvider`:
+ * Search everywhere: one quick pick over everything the search providers find (`SearchEverywhereApi`:
  * files, headings, labels, text, …), plus its own groups, the declared commands (`>`) and the settings (`:`). It
  * opens with:
  * - the command `workbench.action.searchEverywhere` (its argument: the text to start with, e.g. a prefix)
@@ -12,32 +13,33 @@ import { settingSearch } from './window/setting-search';
  * - its button on the left rail, after Files (10), before Help (20)
  * Without it the providers' results are not shown anywhere.
  */
-export function searchEverywhere(): Extension {
+export function searchEverywhere(): Extension<SearchEverywhereApi> {
   return {
-    id: 'search-everywhere',
+    id: SEARCH_EVERYWHERE,
     contributes: {
       keybindings: [
         // first: the key the rail button names
-        { command: SEARCH_EVERYWHERE, key: 'Shift Shift' },
-        { command: SEARCH_EVERYWHERE, key: 'Mod+KeyP' },
-        { command: SEARCH_EVERYWHERE, key: 'Mod+Shift+KeyO', args: '/' },
-        { command: SEARCH_EVERYWHERE, key: 'Mod+Shift+KeyA', args: '>' },
+        { command: OPEN, key: 'Shift Shift' },
+        { command: OPEN, key: 'Mod+KeyP' },
+        { command: OPEN, key: 'Mod+Shift+KeyO', args: '/' },
+        { command: OPEN, key: 'Mod+Shift+KeyA', args: '>' },
       ],
     },
     activate({ commands, window, workspace, subscriptions }) {
       const search = new SearchPick(window);
       subscriptions.push(
         search,
-        commands.registerCommand(SEARCH_EVERYWHERE, (value?: unknown) => search.show(typeof value === 'string' ? value : '')),
-        window.registerMenuItem('window/railLeft', { command: SEARCH_EVERYWHERE, title: 'Search everywhere', icon: SEARCH_ICON, order: 15 }),
-        window.registerSearchProvider(commandSearch(commands)),
-        window.registerSearchProvider(settingSearch({ workspace, window })),
+        commands.registerCommand(OPEN, (value?: unknown) => search.show(typeof value === 'string' ? value : '')),
+        window.registerMenuItem('window/railLeft', { command: OPEN, title: 'Search everywhere', icon: SEARCH_ICON, order: 15 }),
+        search.registerProvider(commandSearch(commands)),
+        search.registerProvider(settingSearch({ workspace, window })),
       );
+      return { registerProvider: (provider) => search.registerProvider(provider) };
     },
   };
 }
 
-const SEARCH_EVERYWHERE = 'workbench.action.searchEverywhere';
+const OPEN = 'workbench.action.searchEverywhere';
 
 /** The rail button: a field over a list. */
 const SEARCH_ICON =

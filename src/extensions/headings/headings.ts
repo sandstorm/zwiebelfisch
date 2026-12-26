@@ -1,5 +1,6 @@
 import { registerChainButton } from '../../hosts/visual-editor/visual-editor';
 import type { Extension } from '../../hosts/extension-host/extension-host';
+import { SEARCH_EVERYWHERE } from '../search-everywhere/search-everywhere-api';
 import css from './headings.css?inline';
 import { calculateNumberingToggle } from './model/heading-numbering';
 import { HEADING, HEADING_STYLES } from './visual-editor/visual-editor';
@@ -18,8 +19,10 @@ export function headings(): Extension {
   return {
     id: 'headings',
     contributes: { commands: [{ command: TOGGLE_NUMBERING, title: 'Number headings on / off', category: 'Headings' }] },
-    activate({ project, commands, window, visualEditor, subscriptions }) {
-      subscriptions.push(window.registerStyleSheet(css), window.registerSearchProvider(headingSearch(project, window)));
+    activate({ project, extensions, commands, window, visualEditor, subscriptions }) {
+      subscriptions.push(window.registerStyleSheet(css));
+      const everywhere = extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) subscriptions.push(everywhere.exports.registerProvider(headingSearch(project, window)));
       subscriptions.push(
         commands.registerCommand(TOGGLE_NUMBERING, () => {
           const document = window.activeTextEditor?.document;

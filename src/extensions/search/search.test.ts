@@ -14,9 +14,10 @@ import { Project } from '../../core/project/project';
 import { SourceOffset, SourceRange } from '../../core/typst-document/typst-document';
 import { SOURCE_EDITOR } from '../../hosts/source-editor/source-editor';
 import { VISUAL_EDITOR } from '../../hosts/visual-editor/visual-editor';
-import type { EditorPanel, SearchItem, WindowApi } from '../../hosts/window/window';
+import type { EditorPanel, WindowApi } from '../../hosts/window/window';
 import type { Extension } from '../../hosts/extension-host/extension-host';
 import { Widget } from '../../editor/widget/widget';
+import { SEARCH_EVERYWHERE, type SearchEverywhereApi, type SearchItem, type SearchProvider } from '../search-everywhere/search-everywhere-api';
 import { search } from './search';
 
 vi.mock('../../hosts/preview/preview', async (importOriginal) => ({
@@ -58,11 +59,17 @@ function setup(viewType?: string, main = 'Hello world\n\nThe world is round.\n',
       );
     },
   };
-  widget.activate([search(), probe]);
+  // in place of the search-everywhere extension: only keeps what is registered
+  const providers: SearchProvider[] = [];
+  const everywhere: Extension<SearchEverywhereApi> = {
+    id: SEARCH_EVERYWHERE,
+    activate: () => ({ registerProvider: (provider) => (providers.push(provider), new Disposable(() => {})) }),
+  };
+  widget.activate([search(), probe, everywhere]);
   const panel = host.querySelector<HTMLElement>('[data-testid=zwf-search]')!;
   const input = panel.querySelector('input')!;
   const row = (text: string) => [...panel.querySelectorAll<HTMLElement>('[role=treeitem]')].find((item) => item.textContent?.includes(text))!;
-  return { host, project, widget, window, panel, input, row, revealed };
+  return { host, project, widget, window, providers, panel, input, row, revealed };
 }
 
 describe('search', () => {
@@ -154,8 +161,8 @@ describe('search', () => {
   });
 
   it('search everywhere ends the group "Text" (%) with a row that shows the query in the panel', async () => {
-    const { window, input, panel } = setup();
-    const provider = window.getSearchProviders().find((candidate) => candidate.id === 'search.findInFiles')!;
+    const { providers, input, panel } = setup();
+    const [provider] = providers;
     expect([provider.prefix, provider.order]).toEqual(['%', 91]);
     const [row] = provider.provideItems('round', new CancellationTokenSource().token) as SearchItem[];
     expect([row.label, row.keybinding]).toEqual(['Find in files: round', 'Ctrl+Shift+F']);

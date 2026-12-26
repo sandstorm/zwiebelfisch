@@ -1,8 +1,9 @@
 import type { ProjectPath } from '../../core/paths/paths';
 import { SourceRange } from '../../core/typst-document/typst-document';
 import type { Commands } from '../../hosts/commands/commands';
-import type { SearchProvider, SidePanel } from '../../hosts/window/window';
+import type { SidePanel } from '../../hosts/window/window';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
+import { SEARCH_EVERYWHERE, type SearchProvider } from '../search-everywhere/search-everywhere-api';
 import { Replacement } from './model/replace';
 import { SearchResults } from './model/search-results';
 import css from './search.css?inline';
@@ -74,8 +75,9 @@ export function search(): Extension {
           panel.find({}, { scope: { kind: 'folder', path: folder } });
         }),
         window.registerMenuItem('files/row', { command: FIND_IN_FOLDER, title: 'Find in folder…', group: 'search', when: (menu) => menu.resourceKind === 'folder' }),
-        context.window.registerSearchProvider(findInFilesRow(commands)),
       );
+      const everywhere = context.extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) subscriptions.push(everywhere.exports.registerProvider(findInFilesRow(commands)));
     },
   };
 }

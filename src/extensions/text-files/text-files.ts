@@ -5,6 +5,7 @@ import type { EditorProvider } from '../../hosts/window/window';
 import { FilePermission } from '../../hosts/extension-host/workspace/workspace';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
 import { HELP } from '../help/help-api';
+import { SEARCH_EVERYWHERE } from '../search-everywhere/search-everywhere-api';
 import css from './text-files.css?inline';
 import { BIBTEX_HELP } from './window/bibtex-help';
 import { TextFileEditor } from './window/text-file-editor';
@@ -29,8 +30,9 @@ export function textFiles(): Extension {
       subscriptions.push(
         window.registerStyleSheet(css),
         window.registerEditorProvider('textFiles.editor', textFileEditor(context), { filenamePattern: TEXT_FILES, displayName: 'Text', icon: TEXT_ICON }),
-        window.registerSearchProvider(textSearch({ project, window, isTextFile: (path) => isTextFile(path) })),
       );
+      const everywhere = extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) subscriptions.push(everywhere.exports.registerProvider(textSearch({ project, window, isTextFile: (path) => isTextFile(path) })));
       const help = extensions.getExtension(HELP);
       if (help) subscriptions.push(help.exports.registerSheet({ language: 'bibtex' }, BIBTEX_HELP));
     },

@@ -6,7 +6,8 @@ import { EventEmitter } from '../../../core/event-emitter/event-emitter';
 import { ProjectPath } from '../../../core/paths/paths';
 import { Project } from '../../../core/project/project';
 import { CommandsHost } from '../../../hosts/commands/commands';
-import { type SearchItem, type SearchProvider, WindowHost } from '../../../hosts/window/window';
+import { WindowHost } from '../../../hosts/window/window';
+import type { SearchItem, SearchProvider } from '../search-everywhere-api';
 import { SearchPick } from './search-pick';
 
 afterEach(() => document.body.replaceChildren());
@@ -22,7 +23,7 @@ function setup(...providers: SearchProvider[]) {
     layoutState: { get: () => undefined, update: async () => {} },
   });
   const search = new SearchPick(window);
-  for (const provider of providers) window.registerSearchProvider(provider);
+  for (const provider of providers) search.registerProvider(provider);
   const field = () => host.querySelector<HTMLInputElement>('.zwf-quick-pick input')!;
   const type = (value: string) => {
     field().value = value;
@@ -34,7 +35,7 @@ function setup(...providers: SearchProvider[]) {
       row.getAttribute('role') === 'option' ? row.textContent : `# ${row.textContent}`,
     );
   const marked = () => [...host.querySelectorAll('mark')].map((mark) => mark.textContent);
-  return { host, window, search, field, type, rows, marked };
+  return { host, search, field, type, rows, marked };
 }
 
 function items(...labels: string[]): SearchItem[] {
@@ -131,11 +132,11 @@ describe('SearchEverywhere', () => {
   });
 
   it('runs the picked item once the search is closed and the focus is back', () => {
-    const { host, window, search, field, rows } = setup(provider('Files', ['a.typ', 'b.typ']));
+    const { host, search, field, rows } = setup(provider('Files', ['a.typ', 'b.typ']));
     const button = host.appendChild(document.createElement('button'));
     button.focus();
     const picked = vi.fn(() => expect([document.activeElement, host.querySelector('.zwf-quick-pick')]).toEqual([button, null]));
-    window.registerSearchProvider({ id: 'more', label: 'More', provideItems: () => [{ label: 'b.typ again', accept: picked }] });
+    search.registerProvider({ id: 'more', label: 'More', provideItems: () => [{ label: 'b.typ again', accept: picked }] });
     search.show();
     expect(rows()).toContain('b.typ again');
     search.show('again');
@@ -160,7 +161,7 @@ describe('SearchEverywhere', () => {
   });
 
   it('refuses a second provider with the same id', () => {
-    const { window } = setup(provider('Files', []));
-    expect(() => window.registerSearchProvider(provider('Files', []))).toThrow();
+    const { search } = setup(provider('Files', []));
+    expect(() => search.registerProvider(provider('Files', []))).toThrow();
   });
 });

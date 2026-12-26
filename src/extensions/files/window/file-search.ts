@@ -1,7 +1,8 @@
 // The project's files in search everywhere. See files in ../files.ts.
 import { ProjectPath } from '../../../core/paths/paths';
 import type { Project } from '../../../core/project/project';
-import type { SearchProvider, WindowApi } from '../../../hosts/window/window';
+import type { WindowApi } from '../../../hosts/window/window';
+import type { SearchProvider } from '../../search-everywhere/search-everywhere-api';
 
 /** "Files" (prefix `/`): every file by its name, with its path (matched too, e.g. `chapters/intro`); picking opens it. */
 export function fileSearch(project: Pick<Project, 'paths'>, window: Pick<WindowApi, 'showDocument'>): SearchProvider {

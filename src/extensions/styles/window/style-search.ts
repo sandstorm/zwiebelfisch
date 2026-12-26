@@ -3,7 +3,8 @@
 import { ProjectPath } from '../../../core/paths/paths';
 import type { TextChange } from '../../../core/typst-document/typst-document';
 import { VISUAL_EDITOR } from '../../../hosts/visual-editor/visual-editor';
-import type { SearchProvider, TextEditor, WindowApi } from '../../../hosts/window/window';
+import type { TextEditor, WindowApi } from '../../../hosts/window/window';
+import type { SearchProvider } from '../../search-everywhere/search-everywhere-api';
 import type { TypstStyle } from '../model/discover';
 import { calculateStyleWrap } from '../model/style-wrap';
 import type { ProjectStyles } from '../model/typst-style-index';

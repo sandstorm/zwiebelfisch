@@ -1,5 +1,6 @@
 import { SOURCE_EDITOR } from '../../hosts/source-editor/source-editor';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
+import { SEARCH_EVERYWHERE } from '../search-everywhere/search-everywhere-api';
 import css from './styles.css?inline';
 import { calculateNewStyleChange } from './model/new-style';
 import { TypstStyleIndex } from './model/typst-style-index';
@@ -27,8 +28,9 @@ export function styles(): Extension {
         index,
         registerCustomStyles(context, { styles: index, create: () => void addNewStyle(index, context) }),
         applier,
-        context.window.registerSearchProvider(styleSearch(index, applier, context.window)),
       );
+      const everywhere = context.extensions.getExtension(SEARCH_EVERYWHERE);
+      if (everywhere) context.subscriptions.push(everywhere.exports.registerProvider(styleSearch(index, applier, context.window)));
     },
   };
 }
