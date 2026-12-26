@@ -5,7 +5,7 @@ import type { Mark, Node } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import { Disposable } from '../../../core/disposable/disposable';
 import type { TypstDocument } from '../../../core/typst-document/typst-document';
-import { calleeName, children, trailingContent, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { calleeName, children, trailingContent, withHash, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { svg, type Submenu, type TypstNodeSpec, type VisualEditorContext, type VisualEditorContributions, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
 import type { WindowApi } from '../../../hosts/window/window';
 import type { ExtensionContext } from '../../../hosts/extension-host/extension-host';
@@ -233,8 +233,8 @@ function parseStyleCall(p: TypstParseContext, call: SyntaxNode, marks: readonly 
   const style = declared.get(name);
   const blocks = trailingContent(call);
   if (style?.kind !== 'inline' || blocks?.length !== 1) return null;
-  const inside = children(blocks[0].getChild('Markup')!);
-  if (inside.length === 0 || inside.some((n) => n.name === 'Parbreak')) return null;
+  const inside = children(blocks[0].getChild(TypstNode.Markup)!);
+  if (inside.length === 0 || inside.some((n) => n.name === TypstNode.Parbreak)) return null;
   // the `#` before the call up to and with the `[`: printed again as is
   const head = p.source.slice(withHash(call).from, blocks[0].from + 1);
   return p.inline(inside, p.schema.marks.style.create({ name, title: style.label, head }).addToSet(marks));

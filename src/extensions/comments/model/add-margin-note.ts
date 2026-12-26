@@ -2,7 +2,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { DRAFTING, isNoteCallAt, MARGIN_NOTE, NOTE_HEAD, printNoteCall, rangeNoteSyntax } from './margin-note-syntax';
 import { SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { calculateImportChange, syntaxTree, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { calculateImportChange, syntaxTree, withHash, type TypstNodeName, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { calculatePageMarginChanges } from './page-margin';
 
 /**
@@ -46,7 +46,7 @@ function holdsStatements(text: string, { from, to }: { from: number; to: number 
   return found;
 }
 
-const STATEMENTS = new Set(['SetRule', 'ShowRule', 'ModuleImport', 'LetBinding']);
+const STATEMENTS: ReadonlySet<string> = new Set<TypstNodeName>(['SetRule', 'ShowRule', 'ModuleImport', 'LetBinding']);
 
 /** The note itself: around the formatting the selection starts or ends with, else around the selection as is. */
 function noteEdit(text: string, range: { from: number; to: number }): TextChange[] | null {
@@ -87,8 +87,8 @@ function aroundFormatting(text: string, { from, to }: { from: number; to: number
 
 /** The text between the delimiters of `*bold*` or `_italic_` markup (both present); null for anything else. */
 function delimitedMarkup(node: SyntaxNode): SyntaxNode | null {
-  if (node.name !== 'Strong' && node.name !== 'Emph') return null;
-  const markup = node.getChild('Markup');
+  if (node.name !== TypstNode.Strong && node.name !== TypstNode.Emph) return null;
+  const markup = node.getChild(TypstNode.Markup);
   const [first, last] = [node.firstChild, node.lastChild];
   return markup && first && last && first !== last && first.name === last.name ? markup : null;
 }
@@ -132,7 +132,7 @@ function withImport(text: string, changes: TextChange[]): TextChange[] {
  */
 function laterImport(text: string, use: number): { statement: SourceRange; removed: SourceRange } | null {
   for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name !== 'ModuleImport' || node.to <= use || marginNoteImport(text, SourceOffset.of(node.to))) continue;
+    if (node.name !== TypstNode.ModuleImport || node.to <= use || marginNoteImport(text, SourceOffset.of(node.to))) continue;
     const statement = withHash(node);
     const start = text.lastIndexOf('\n', statement.from - 1) + 1;
     const end = text.indexOf('\n', statement.to);

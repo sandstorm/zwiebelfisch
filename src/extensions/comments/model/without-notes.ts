@@ -3,7 +3,7 @@ import type { FileContent } from '../../../core/project/project';
 import type { PdfEntry } from '../../../core/typst-engine/typst-engine';
 import { noteCallSyntax } from './margin-note-syntax';
 import { includingMain, noteDefaultsPrelude } from './note-defaults';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { syntaxTree, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * The project as compiled for a PDF without comments; the documents themselves are not touched.
@@ -31,7 +31,7 @@ function stripNotes(text: string): string {
   syntaxTree(text).iterate({
     enter: (node) => {
       const hash = node.node.prevSibling;
-      if (node.name !== 'FuncCall' || hash?.name !== 'Hash' || hash.to !== node.from) return;
+      if (node.name !== TypstNode.FuncCall || hash?.name !== TypstNode.Hash || hash.to !== node.from) return;
       const note = noteCallSyntax(text, node.node);
       if (!note) return;
       if (note.text) cuts.push([hash.from, note.text.from + 1], [note.text.to - 1, node.to]);

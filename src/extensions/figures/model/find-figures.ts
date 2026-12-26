@@ -1,7 +1,7 @@
 // The figures of Typst source with their caption, kind and label (search everywhere lists them). See figures in
 // ../figures.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { callArguments, calleeName, namedArgument, sourceText, syntaxTree, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, calleeName, namedArgument, sourceText, syntaxTree, type TypstSource, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 
 /** Every `#figure(..)` of `source` in markup, in source order, that has a caption or a label. */
@@ -11,7 +11,7 @@ export function findFigures(source: TypstSource): FoundFigure[] {
   syntaxTree(source).iterate({
     enter: (node) => {
       const hash = node.node.prevSibling;
-      if (node.name !== 'FuncCall' || hash?.name !== 'Hash' || hash.to !== node.from || calleeName(node.node, text) !== 'figure') return;
+      if (node.name !== TypstNode.FuncCall || hash?.name !== TypstNode.Hash || hash.to !== node.from || calleeName(node.node, text) !== 'figure') return;
       const figure = describe(node.node, text, SourceOffset.of(hash.from));
       if (figure.caption !== null || figure.label !== null) figures.push(figure);
     },
@@ -32,8 +32,8 @@ export interface FoundFigure {
 
 function describe(call: SyntaxNode, text: string, at: SourceOffset): FoundFigure {
   const block = namedArgument(call, 'caption', text);
-  const caption = block?.name === 'ContentBlock' ? block.getChild('Markup') : null;
-  const body = callArguments(call).find((arg) => arg.name !== 'Named');
+  const caption = block?.name === TypstNode.ContentBlock ? block.getChild(TypstNode.Markup) : null;
+  const body = callArguments(call).find((arg) => arg.name !== TypstNode.Named);
   return { caption: caption ? collapse(text.slice(caption.from, caption.to)) || null : null, kind: kindOf(body, text), label: labelAfter(call, text), at };
 }
 
@@ -42,13 +42,13 @@ function collapse(markup: string): string {
 }
 
 function kindOf(body: SyntaxNode | undefined, text: string): FigureKind {
-  if (body?.name === 'Raw') return 'Listing';
-  return body?.name === 'FuncCall' && calleeName(body, text) === 'table' ? 'Table' : 'Figure';
+  if (body?.name === TypstNode.Raw) return 'Listing';
+  return body?.name === TypstNode.FuncCall && calleeName(body, text) === 'table' ? 'Table' : 'Figure';
 }
 
 /** The label right after the call (spaces between), if any. */
 function labelAfter(call: SyntaxNode, text: string): string | null {
   let next = call.nextSibling;
-  while (next?.name === 'Space') next = next.nextSibling;
-  return next?.name === 'Label' ? text.slice(next.from + 1, next.to - 1) : null;
+  while (next?.name === TypstNode.Space) next = next.nextSibling;
+  return next?.name === TypstNode.Label ? text.slice(next.from + 1, next.to - 1) : null;
 }

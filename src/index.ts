@@ -111,6 +111,8 @@ export {
   namedArgument,
   quote,
   trailingContent,
+  TypstNode,
+  type TypstNodeName,
   withHash,
 } from './core/typst-syntax/typst-syntax';
 export { collaboration, type CollaborationOptions } from './extensions/collaboration/collaboration';

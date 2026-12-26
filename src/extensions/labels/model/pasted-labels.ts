@@ -1,7 +1,7 @@
 // New names for pasted labels the project has already. See labels in ../labels.ts.
 import type { ProjectPath } from '../../../core/paths/paths';
 import type { SourceRange } from '../../../core/typst-document/typst-document';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { syntaxTree, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import type { LabelInfo } from './label-index';
 import { scanTypst } from './scan';
 
@@ -35,7 +35,7 @@ function renamed(text: string, renames: ReadonlyMap<string, string>): string {
   const cursor = syntaxTree(text).cursor();
   do {
     // the name: inside `<..>`, after `@`
-    const at = cursor.name === 'Label' ? { from: cursor.from + 1, to: cursor.to - 1 } : cursor.name === 'RefMarker' ? { from: cursor.from + 1, to: cursor.to } : null;
+    const at = cursor.name === TypstNode.Label ? { from: cursor.from + 1, to: cursor.to - 1 } : cursor.name === TypstNode.RefMarker ? { from: cursor.from + 1, to: cursor.to } : null;
     const insert = at && renames.get(text.slice(at.from, at.to));
     if (at && insert) names.push({ ...at, insert });
   } while (cursor.next());

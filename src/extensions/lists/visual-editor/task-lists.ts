@@ -4,7 +4,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import type { SyntaxNode } from '@lezer/common';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, type Transaction } from '@tiptap/pm/state';
-import { children } from '../../../core/typst-syntax/typst-syntax';
+import { children, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { svg, type ChainButton, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 import { type TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 import { calculateChecklistPreambleChange } from '../model/checklist-preamble';
@@ -102,7 +102,7 @@ const ChecklistPreamble = Extension.create({
 
 /** `- [ ] text` / `- [x] text` (one paragraph, a space after the box): a task item; null for other bullet items. */
 function parseTaskItem(p: TypstParseContext, node: SyntaxNode, sep: string | null): Node | null {
-  const markup = node.getChild('Markup');
+  const markup = node.getChild(TypstNode.Markup);
   const box = markup ? TASK_BOX.exec(p.text(markup)) : null;
   if (!markup || !box) return null;
   const body = children(markup).filter((n) => n.from >= markup.from + box[0].length);

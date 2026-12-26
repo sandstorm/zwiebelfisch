@@ -3,7 +3,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
 import { numberingFormatter } from './numbering';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { syntaxTree, TypstNode, type TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * Numbers headings in document order as Typst's heading counter does, following the `#set heading(numbering: ..)`
@@ -163,8 +163,8 @@ function step(counter: number[], level: number): void {
 function topLevelHeadingRules(text: string): FoundRule[] {
   const rules: FoundRule[] = [];
   for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
-    const rule = node.name === 'Hash' ? node.nextSibling : null;
-    if (rule?.name !== 'SetRule' || !/^set\s+heading\b/.test(text.slice(rule.from, rule.to))) continue;
+    const rule = node.name === TypstNode.Hash ? node.nextSibling : null;
+    if (rule?.name !== TypstNode.SetRule || !/^set\s+heading\b/.test(text.slice(rule.from, rule.to))) continue;
     rules.push({ rule: { from: node.from, to: rule.to }, before: node.prevSibling, after: rule.nextSibling });
     node = rule;
   }
@@ -194,10 +194,10 @@ function ruleRemoval(text: string, found: FoundRule): TextChange {
 
 /** A rule that is a block of its own, with the paragraph break after it (before it, when it is the last block); else null. */
 function blockRange({ rule, before, after }: FoundRule): { from: number; to: number } | null {
-  if (before !== null && before.name !== 'Parbreak') return null;
+  if (before !== null && before.name !== TypstNode.Parbreak) return null;
   // the last block: nothing after it but the text's final whitespace
-  if (after === null || (after.name === 'Space' && after.nextSibling === null)) return { from: before?.from ?? rule.from, to: rule.to };
-  return after.name === 'Parbreak' ? { from: rule.from, to: after.to } : null;
+  if (after === null || (after.name === TypstNode.Space && after.nextSibling === null)) return { from: before?.from ?? rule.from, to: rule.to };
+  return after.name === TypstNode.Parbreak ? { from: rule.from, to: after.to } : null;
 }
 
 /** A rule on a line of a block, with its line break. */
@@ -208,14 +208,14 @@ function lineRange(text: string, { rule, before, after }: FoundRule): { from: nu
 
 /** Whether `node` is whitespace with a line break. */
 function isLineBreak(text: string, node: SyntaxNode | null): boolean {
-  return node?.name === 'Space' && text.slice(node.from, node.to).includes('\n');
+  return node?.name === TypstNode.Space && text.slice(node.from, node.to).includes('\n');
 }
 
 /** Where the code the document starts with ends (`#set`, `#import`, … with comments between), or null without any. */
 function leadingCodeEnd(text: string): number | null {
   let end: number | null = null;
   for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name === 'Hash' && node.nextSibling) {
+    if (node.name === TypstNode.Hash && node.nextSibling) {
       node = node.nextSibling;
       end = node.to;
     } else if (!SKIPPED.has(node.name)) break;
@@ -224,7 +224,7 @@ function leadingCodeEnd(text: string): number | null {
 }
 
 /** What may stand between the leading code: whitespace and comments. */
-const SKIPPED = new Set(['Space', 'Parbreak', 'LineComment', 'BlockComment']);
+const SKIPPED: ReadonlySet<string> = new Set<TypstNodeName>(['Space', 'Parbreak', 'LineComment', 'BlockComment']);
 
 /** `text` without the range `from`..`to` and the line break after it (before it, on the last line). */
 function withoutLine(text: string, { from, to }: { from: number; to: number }): string {

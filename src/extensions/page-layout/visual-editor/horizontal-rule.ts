@@ -3,7 +3,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { InputRule, Node } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
-import { callArguments, hasOnlyArguments, namedArgument, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, hasOnlyArguments, namedArgument, withHash, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { svg, type ChainButton, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 import { type TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 
@@ -83,7 +83,7 @@ const RULE_INPUT = /^(?:---|—-|___\s|\*\*\*\s)$/;
 
 /** Named arguments only, `length: 100%` among them and none of `POSITIONING`. */
 function isFullWidthLine(p: TypstParseContext, call: SyntaxNode): boolean {
-  const named = callArguments(call).every((arg) => arg.name === 'Named' && !POSITIONING.has(p.text(arg.firstChild!)));
+  const named = callArguments(call).every((arg) => arg.name === TypstNode.Named && !POSITIONING.has(p.text(arg.firstChild!)));
   const length = namedArgument(call, 'length', p.source);
   return named && length !== null && p.text(length) === '100%';
 }

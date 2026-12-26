@@ -2,7 +2,7 @@
 // and the Typst functions drawing them. See images in ../images.ts.
 import type { SyntaxNode } from '@lezer/common';
 import { SourceOffset, type TextChange } from '../../../core/typst-document/typst-document';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { syntaxTree, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /** A marker's place on the image: percent of the image's width (`x`) and height (`y`) from its top left corner. */
 export interface Marker {
@@ -96,7 +96,7 @@ function parseAnnotated(src: string): { image: { from: number; to: number }; mar
   const offset = src.startsWith('#') ? 0 : 1;
   const source = offset ? `#${src}` : src;
   const [image, ...points] = closedCallArgs(source) ?? [];
-  if (image?.name !== 'FuncCall' || source.slice(image.from, image.firstChild!.to) !== 'image') return null;
+  if (image?.name !== TypstNode.FuncCall || source.slice(image.from, image.firstChild!.to) !== 'image') return null;
   const markers = points.map((point) => markerOf(source, point));
   if (markers.some((m) => m === null)) return null;
   return { image: { from: image.from - offset, to: image.to - offset }, markers: markers as Marker[], lastEnd: (points.at(-1) ?? image).to - offset };
@@ -104,15 +104,15 @@ function parseAnnotated(src: string): { image: { from: number; to: number }; mar
 
 /** The arguments of the call `source` (markup form) is, if it is exactly one closed call. */
 function closedCallArgs(source: string): SyntaxNode[] | null {
-  const func = syntaxTree(source).topNode.getChild('FuncCall');
-  const args = func?.getChild('Args');
-  return func?.to === source.length && args?.lastChild?.name === 'RightParen' ? argNodes(args) : null;
+  const func = syntaxTree(source).topNode.getChild(TypstNode.FuncCall);
+  const args = func?.getChild(TypstNode.Args);
+  return func?.to === source.length && args?.lastChild?.name === TypstNode.RightParen ? argNodes(args) : null;
 }
 
 /** `(12%, 20.5%)`: a marker; null for anything else. */
 function markerOf(source: string, node: SyntaxNode): Marker | null {
-  const entries = node.name === 'Array' && node.lastChild?.name === 'RightParen' ? argNodes(node) : [];
-  const values = entries.map((entry) => (entry.name === 'Numeric' ? PERCENT.exec(source.slice(entry.from, entry.to)) : null));
+  const entries = node.name === TypstNode.Array && node.lastChild?.name === TypstNode.RightParen ? argNodes(node) : [];
+  const values = entries.map((entry) => (entry.name === TypstNode.Numeric ? PERCENT.exec(source.slice(entry.from, entry.to)) : null));
   return values.length === 2 && values[0] && values[1] ? { x: Number(values[0][1]), y: Number(values[1][1]) } : null;
 }
 
@@ -120,7 +120,7 @@ function markerOf(source: string, node: SyntaxNode): Marker | null {
 function argNodes(list: SyntaxNode): SyntaxNode[] {
   const result: SyntaxNode[] = [];
   for (let node = list.firstChild!.nextSibling; node && node.to < list.to; node = node.nextSibling) {
-    if (node.name !== 'Space' && node.name !== 'Comma') result.push(node);
+    if (node.name !== TypstNode.Space && node.name !== TypstNode.Comma) result.push(node);
   }
   return result;
 }

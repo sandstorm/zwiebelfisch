@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from '@lezer/common';
-import { typstParser } from 'codemirror-lang-typst/lezer';
+import { typstParser, typstSyntaxKinds, type TypstSyntaxKind } from 'codemirror-lang-typst/lezer';
 import { perf } from '../perf/perf';
 import { PathReference, ProjectPath } from '../paths/paths';
 import { SourceOffset, SourceRange, TypstDocument, type TextChange } from '../typst-document/typst-document';
@@ -124,7 +124,7 @@ export interface ImportRequest {
 export function calculateImportChange(text: string, request: ImportRequest): TextChange | null {
   const use = request.use ?? text.length;
   for (let node = syntaxTree(text).topNode.firstChild; node && node.to <= use; node = node.nextSibling) {
-    if (node.name !== 'ModuleImport' || !importsModule(text, node, request)) continue;
+    if (node.name !== TypstNode.ModuleImport || !importsModule(text, node, request)) continue;
     const change = extend(text, node, request.name);
     if (change !== undefined) return change;
   }
@@ -145,7 +145,7 @@ export interface ImportedName {
 export function importedNames(text: string, use: SourceOffset = SourceOffset.of(text.length)): ImportedName[] {
   const names: ImportedName[] = [];
   for (let node = syntaxTree(text).topNode.firstChild; node && node.to <= use; node = node.nextSibling) {
-    const str = node.name === 'ModuleImport' ? node.getChild('Str') : null;
+    const str = node.name === TypstNode.ModuleImport ? node.getChild(TypstNode.Str) : null;
     if (str) names.push(...namesOf(text, node, text.slice(str.from + 1, str.to - 1)));
   }
   return names;
@@ -155,6 +155,15 @@ export function importedNames(text: string, use: SourceOffset = SourceOffset.of(
 // toTypst functions need it. A call is the grammar's `FuncCall`: its callee (`Ident`, or `FieldAccess` for
 // `table.header`) and its `Args`, which hold `(`, the arguments (`Named` for `key: value`), separators, `)` and the
 // trailing content blocks `[..]`.
+
+/**
+ * The names of the grammar's nodes (`node.name === TypstNode.FuncCall`). They come from the parser, so a name it does not
+ * have, or no longer after an update, is a type error; as a mere string it would never match, and the construct would
+ * become a raw box without a word.
+ */
+export const TypstNode = Object.fromEntries(typstSyntaxKinds.map((name) => [name, name])) as { readonly [Name in TypstNodeName]: Name };
+
+export type TypstNodeName = TypstSyntaxKind;
 
 /** The children of `node`, in order. */
 export function children(node: SyntaxNode): SyntaxNode[] {
@@ -166,7 +175,7 @@ export function children(node: SyntaxNode): SyntaxNode[] {
 /** The name of the function `call` (a `FuncCall`) calls: `table` of `table(..)`; '' if it is no plain name (`table.header(..)`). */
 export function calleeName(call: SyntaxNode, source: string): string {
   const callee = call.firstChild;
-  return callee?.name === 'Ident' ? source.slice(callee.from, callee.to) : '';
+  return callee?.name === TypstNode.Ident ? source.slice(callee.from, callee.to) : '';
 }
 
 /**
@@ -174,18 +183,18 @@ export function calleeName(call: SyntaxNode, source: string): string {
  * comments too; separators and spaces left out. Empty without (closed) parentheses.
  */
 export function callArguments(call: SyntaxNode): SyntaxNode[] {
-  const args = call.getChild('Args');
-  if (args?.firstChild?.name !== 'LeftParen' || !args.getChild('RightParen')) return [];
+  const args = call.getChild(TypstNode.Args);
+  if (args?.firstChild?.name !== TypstNode.LeftParen || !args.getChild(TypstNode.RightParen)) return [];
   const result: SyntaxNode[] = [];
-  for (let arg = args.firstChild.nextSibling; arg && arg.name !== 'RightParen'; arg = arg.nextSibling) {
-    if (arg.name !== 'Comma' && arg.name !== 'Space') result.push(arg);
+  for (let arg = args.firstChild.nextSibling; arg && arg.name !== TypstNode.RightParen; arg = arg.nextSibling) {
+    if (arg.name !== TypstNode.Comma && arg.name !== TypstNode.Space) result.push(arg);
   }
   return result;
 }
 
 /** The value of the named argument `name` of `call` (`[..]` of `caption: [..]`), or null if it has none. */
 export function namedArgument(call: SyntaxNode, name: string, source: string): SyntaxNode | null {
-  const named = callArguments(call).find((arg) => arg.name === 'Named' && arg.firstChild && source.slice(arg.firstChild.from, arg.firstChild.to) === name);
+  const named = callArguments(call).find((arg) => arg.name === TypstNode.Named && arg.firstChild && source.slice(arg.firstChild.from, arg.firstChild.to) === name);
   return named?.lastChild ?? null;
 }
 
@@ -194,28 +203,28 @@ export function namedArgument(call: SyntaxNode, name: string, source: string): S
  * `#f(..)[a][b]`, none of `#f(..)`. Null if they, or the parentheses, are not closed.
  */
 export function trailingContent(call: SyntaxNode): SyntaxNode[] | null {
-  const args = call.getChild('Args');
-  const close = args?.firstChild?.name === 'LeftParen' ? args.getChild('RightParen') : null;
-  if (!args || (args.firstChild?.name === 'LeftParen' && !close)) return null;
+  const args = call.getChild(TypstNode.Args);
+  const close = args?.firstChild?.name === TypstNode.LeftParen ? args.getChild(TypstNode.RightParen) : null;
+  if (!args || (args.firstChild?.name === TypstNode.LeftParen && !close)) return null;
   const blocks = children(args).filter((node) => !close || node.from >= close.to);
   return blocks.every(isClosedContent) ? blocks : null;
 }
 
 /** Whether `call` is `name(..)` alone: closed parentheses, no content block after them. */
 export function hasOnlyArguments(call: SyntaxNode): boolean {
-  const args = call.getChild('Args');
-  return args?.firstChild?.name === 'LeftParen' && args.lastChild?.name === 'RightParen';
+  const args = call.getChild(TypstNode.Args);
+  return args?.firstChild?.name === TypstNode.LeftParen && args.lastChild?.name === TypstNode.RightParen;
 }
 
 /** The source range of `node` with the `#` right before it, if it has one (`#table(..)` in markup; not `table(..)` as an argument). */
 export function withHash(node: SyntaxNode): SourceRange {
   const hash = node.prevSibling;
-  return SourceRange.of({ from: hash?.name === 'Hash' && hash.to === node.from ? hash.from : node.from, to: node.to });
+  return SourceRange.of({ from: hash?.name === TypstNode.Hash && hash.to === node.from ? hash.from : node.from, to: node.to });
 }
 
 /** Whether `node` is a content block `[..]` with its closing bracket. */
 export function isClosedContent(node: SyntaxNode): boolean {
-  return node.name === 'ContentBlock' && node.lastChild?.name === 'RightBracket' && node.getChild('Markup') !== null;
+  return node.name === TypstNode.ContentBlock && node.lastChild?.name === TypstNode.RightBracket && node.getChild(TypstNode.Markup) !== null;
 }
 
 /** A Typst string literal's value, if it uses no escapes other than `\"` and `\\`. */
@@ -239,13 +248,13 @@ export function isEmbeddable(code: string): boolean {
   const markup = `#${code}`;
   const tree = syntaxTree(markup);
   const hash = tree.topNode.firstChild;
-  const expression = hash?.name === 'Hash' ? hash.nextSibling : null;
+  const expression = hash?.name === TypstNode.Hash ? hash.nextSibling : null;
   const whole = expression?.from === 1 && expression.to === markup.length && !expression.nextSibling;
   if (!whole || /Comment/.test(expression.name)) return false;
   let broken = false;
   tree.iterate({
     enter: (node) => {
-      if (node.type.isError || node.name === 'Error') broken = true;
+      if (node.type.isError || node.name === TypstNode.Error) broken = true;
     },
   });
   return !broken;
@@ -257,14 +266,14 @@ export function markupSource(code: string): string {
 }
 
 function pathsOf(node: SyntaxNode, text: string): PathInSource[] {
-  if (node.name === 'ModuleImport' || node.name === 'ModuleInclude') return importPaths(node, text);
-  return node.name === 'FuncCall' ? callPaths(node, text) : [];
+  if (node.name === TypstNode.ModuleImport || node.name === TypstNode.ModuleInclude) return importPaths(node, text);
+  return node.name === TypstNode.FuncCall ? callPaths(node, text) : [];
 }
 
 /** `import "…"` / `include "…"`. */
 function importPaths(node: SyntaxNode, text: string): PathInSource[] {
-  const string = node.getChild('Str');
-  return string ? [pathIn(string, text, node.name === 'ModuleImport' ? 'import' : 'include')] : [];
+  const string = node.getChild(TypstNode.Str);
+  return string ? [pathIn(string, text, node.name === TypstNode.ModuleImport ? 'import' : 'include')] : [];
 }
 
 /** `@preview/merman:0.4.0`: a package, no file. */
@@ -289,10 +298,10 @@ const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', '"': '"', '
 /** `image("…")`, `bibliography(("…", "…"))`, …: the first positional argument. */
 function callPaths(node: SyntaxNode, text: string): PathInSource[] {
   const callee = node.firstChild;
-  const name = callee?.name === 'Ident' ? pathCall(text.slice(callee.from, callee.to)) : null;
-  const first = name ? firstPositional(node.getChild('Args')) : null;
+  const name = callee?.name === TypstNode.Ident ? pathCall(text.slice(callee.from, callee.to)) : null;
+  const first = name ? firstPositional(node.getChild(TypstNode.Args)) : null;
   if (!name || !first) return [];
-  const strings = first.name === 'Array' && name === 'bibliography' ? first.getChildren('Str') : first.name === 'Str' ? [first] : [];
+  const strings = first.name === TypstNode.Array && name === 'bibliography' ? first.getChildren(TypstNode.Str) : first.name === TypstNode.Str ? [first] : [];
   return strings.map((string) => pathIn(string, text, name));
 }
 
@@ -305,12 +314,12 @@ const CALLS: ReadonlySet<string> = new Set<PathCall>(['image', 'read', 'json', '
 
 function firstPositional(args: SyntaxNode | null): SyntaxNode | null {
   for (let child = args?.firstChild ?? null; child; child = child.nextSibling) {
-    if (!SYNTAX.has(child.name)) return child.name === 'Named' || child.name === 'Spread' ? null : child;
+    if (!SYNTAX.has(child.name)) return child.name === TypstNode.Named || child.name === TypstNode.Spread ? null : child;
   }
   return null;
 }
 
-const SYNTAX = new Set(['LeftParen', 'RightParen', 'Comma', 'Space', 'LineComment', 'BlockComment']);
+const SYNTAX: ReadonlySet<string> = new Set<TypstNodeName>(['LeftParen', 'RightParen', 'Comma', 'Space', 'LineComment', 'BlockComment']);
 
 /** The main file, then every file it `#include`s, as `neighbours` describes; empty without a main file. */
 function readingOrder(read: ReadDocument, main: ProjectPath): ProjectPath[] {
@@ -340,27 +349,27 @@ function includes(document: TypstDocument): readonly PathReference[] {
 const INCLUDES = new WeakMap<Tree, readonly PathReference[]>();
 
 function importsModule(text: string, node: SyntaxNode, request: ImportRequest): boolean {
-  const str = node.getChild('Str');
+  const str = node.getChild(TypstNode.Str);
   return str !== null && request.matches(text.slice(str.from + 1, str.to - 1));
 }
 
 /** For an import of the module: null if it brings `name` already, the edit adding it, or undefined if it cannot take it (`as`). */
 function extend(text: string, node: SyntaxNode, name: string): TextChange | null | undefined {
-  const items = node.getChild('ImportItems');
-  if (node.getChild('Star') || (items && imports(text, items, name))) return null;
+  const items = node.getChild(TypstNode.ImportItems);
+  if (node.getChild(TypstNode.Star) || (items && imports(text, items, name))) return null;
   if (items) return addItem(items, name);
-  const str = node.getChild('Str')!;
+  const str = node.getChild(TypstNode.Str)!;
   return str.to === node.to ? insert(str.to, `: ${name}`) : undefined;
 }
 
 function imports(text: string, items: SyntaxNode, name: string): boolean {
-  return items.getChildren('ImportItemPath').some((item) => text.slice(item.from, item.to) === name);
+  return items.getChildren(TypstNode.ImportItemPath).some((item) => text.slice(item.from, item.to) === name);
 }
 
 /** Adds `name` after the last item of an import list, which may end with a comma. */
 function addItem(items: SyntaxNode, name: string): TextChange {
   const last = items.lastChild!;
-  return last.name === 'Comma' ? insert(last.to, ` ${name}`) : insert(last.to, `, ${name}`);
+  return last.name === TypstNode.Comma ? insert(last.to, ` ${name}`) : insert(last.to, `, ${name}`);
 }
 
 function insert(at: number, text: string): TextChange {
@@ -369,8 +378,8 @@ function insert(at: number, text: string): TextChange {
 
 /** The names one `ModuleImport` of `module` binds. */
 function namesOf(text: string, node: SyntaxNode, module: string): ImportedName[] {
-  const items = node.getChild('ImportItems');
-  const star: ImportedName[] = node.getChild('Star') ? [{ module, name: '*', binding: '*' }] : [];
+  const items = node.getChild(TypstNode.ImportItems);
+  const star: ImportedName[] = node.getChild(TypstNode.Star) ? [{ module, name: '*', binding: '*' }] : [];
   const named = (items ? children(items) : []).flatMap((item) => {
     const parts = itemParts(item);
     return parts ? [{ module, name: text.slice(parts.path.from, parts.path.to), binding: text.slice(parts.binding.from, parts.binding.to) }] : [];
@@ -380,9 +389,9 @@ function namesOf(text: string, node: SyntaxNode, module: string): ImportedName[]
 
 /** The name an import item takes from the module and the one it binds (`a as b`: `a`, `b`); null for separators. */
 function itemParts(item: SyntaxNode): { path: SyntaxNode; binding: SyntaxNode } | null {
-  if (item.name === 'ImportItemPath') return { path: item, binding: item };
-  const path = item.name === 'RenamedImportItem' ? item.getChild('ImportItemPath') : null;
-  const binding = item.getChildren('Ident').at(-1);
+  if (item.name === TypstNode.ImportItemPath) return { path: item, binding: item };
+  const path = item.name === TypstNode.RenamedImportItem ? item.getChild(TypstNode.ImportItemPath) : null;
+  const binding = item.getChildren(TypstNode.Ident).at(-1);
   return path && binding ? { path, binding } : null;
 }
 

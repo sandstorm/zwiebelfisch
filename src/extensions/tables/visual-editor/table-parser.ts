@@ -2,7 +2,7 @@
 // See tables in ../tables.ts.
 import type { SyntaxNode } from '@lezer/common';
 import type { Node } from '@tiptap/pm/model';
-import { callArguments, children, hasOnlyArguments, isClosedContent, isEmbeddable, trailingContent, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, children, hasOnlyArguments, isClosedContent, isEmbeddable, trailingContent, withHash, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import type { TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 import { NEW_TABLE, type CellLead, type CellWrap, type TableLayout, type TableStyle, type TrackSizes } from '../model/table-layout';
 
@@ -61,7 +61,7 @@ function tableArgs(p: TypstParseContext, call: SyntaxNode): TableArgs | null {
 
 /** Adds `arg`, after `before` (the source since the previous argument), to the table's arguments; false if it is none a modelled table has. */
 function takeArg(p: TypstParseContext, arg: SyntaxNode, into: TableArgs, before: string): boolean {
-  if (arg.name === 'Named') namedArg(p, arg, into);
+  if (arg.name === TypstNode.Named) namedArg(p, arg, into);
   else if (!headerArg(p, arg, into)) {
     const cell = tableCell(p, arg);
     if (!cell) return false;
@@ -106,12 +106,12 @@ interface CellArg {
 }
 
 function namedArg(p: TypstParseContext, arg: SyntaxNode, into: TableArgs): void {
-  const name = arg.getChild('Ident');
+  const name = arg.getChild(TypstNode.Ident);
   const value = arg.lastChild;
   if (!name || p.text(name) !== 'columns') {
     into.named.push(arg);
-  } else if (value?.name === 'Int' || value?.name === 'Array') {
-    into.columns = value.name === 'Int' ? Number(p.text(value)) : (trackEntries(value)?.length ?? NaN);
+  } else if (value?.name === TypstNode.Int || value?.name === TypstNode.Array) {
+    into.columns = value.name === TypstNode.Int ? Number(p.text(value)) : (trackEntries(value)?.length ?? NaN);
     into.columnsValue = value;
   } else {
     into.columns = NaN;
@@ -121,9 +121,9 @@ function namedArg(p: TypstParseContext, arg: SyntaxNode, into: TableArgs): void 
 /** The entries of `(a, b, ..)`, at least one: no spread (`..xs`), no comments; null otherwise. */
 function trackEntries(array: SyntaxNode): SyntaxNode[] | null {
   const parts = children(array).slice(1, -1);
-  const entries = parts.filter((part) => part.name !== 'Comma' && part.name !== 'Space');
-  const plain = entries.every((entry) => entry.name !== 'Spread' && !isComment(entry) && !entry.type.isError);
-  return array.lastChild?.name === 'RightParen' && entries.length > 0 && plain ? entries : null;
+  const entries = parts.filter((part) => part.name !== TypstNode.Comma && part.name !== TypstNode.Space);
+  const plain = entries.every((entry) => entry.name !== TypstNode.Spread && !isComment(entry) && !entry.type.isError);
+  return array.lastChild?.name === TypstNode.RightParen && entries.length > 0 && plain ? entries : null;
 }
 
 /** Takes a `table.header(..)` of cells before any other cell as the header cells. */
@@ -165,7 +165,7 @@ function spanCellParts(call: SyntaxNode): { body: SyntaxNode; args: SyntaxNode[]
   const trailing = trailingContent(call);
   if (!trailing || trailing.length > 1 || !hasClosedParens(call)) return null;
   const args = callArguments(call).filter((arg) => !isComment(arg));
-  const positional = args.filter((arg) => arg.name !== 'Named' && arg.name !== 'Spread');
+  const positional = args.filter((arg) => arg.name !== TypstNode.Named && arg.name !== TypstNode.Spread);
   const body = trailing[0] ?? positional[0];
   return body && positional.length === 1 - trailing.length ? { body, args: args.filter((arg) => arg !== body) } : null;
 }
@@ -174,7 +174,7 @@ function spanCellParts(call: SyntaxNode): { body: SyntaxNode; args: SyntaxNode[]
 function spanArgs(p: TypstParseContext, args: SyntaxNode[]): Pick<CellArg, 'colspan' | 'rowspan' | 'cellArgs'> | null {
   const result = { colspan: 1, rowspan: 1, cellArgs: [] as string[] };
   for (const arg of args) {
-    const name = arg.name === 'Named' ? p.text(arg.getChild('Ident') ?? arg) : '';
+    const name = arg.name === TypstNode.Named ? p.text(arg.getChild(TypstNode.Ident) ?? arg) : '';
     if (name === 'x' || name === 'y') return null;
     if (name === 'colspan' || name === 'rowspan') result[name] = spanValue(p, arg);
     else result.cellArgs.push(p.text(arg));
@@ -184,7 +184,7 @@ function spanArgs(p: TypstParseContext, args: SyntaxNode[]): Pick<CellArg, 'cols
 
 /** The value of `colspan: n`, if a literal integer; else NaN. */
 function spanValue(p: TypstParseContext, arg: SyntaxNode): number {
-  return arg.lastChild?.name === 'Int' ? Number(p.text(arg.lastChild)) : NaN;
+  return arg.lastChild?.name === TypstNode.Int ? Number(p.text(arg.lastChild)) : NaN;
 }
 
 /**
@@ -194,8 +194,8 @@ function spanValue(p: TypstParseContext, arg: SyntaxNode): number {
 function cellBody(p: TypstParseContext, node: SyntaxNode): Pick<CellArg, 'body' | 'bare' | 'wrap'> | null {
   if (isClosedContent(node)) return { body: node, bare: false, wrap: null };
   const src = p.text(node);
-  if (node.name === 'ContentBlock' || isComment(node)) return null;
-  const content = node.name === 'FuncCall' && !/^table\s*\./.test(src) ? wrappedContent(node) : null;
+  if (node.name === TypstNode.ContentBlock || isComment(node)) return null;
+  const content = node.name === TypstNode.FuncCall && !/^table\s*\./.test(src) ? wrappedContent(node) : null;
   if (content) return { body: content, bare: false, wrap: { open: p.source.slice(node.from, content.from), close: p.source.slice(content.to, node.to) } };
   return isEmbeddable(src) ? { body: node, bare: true, wrap: null } : null;
 }
@@ -208,18 +208,18 @@ function wrappedContent(call: SyntaxNode): SyntaxNode | null {
   const last = callArguments(call).at(-1);
   if (!last || !hasClosedParens(call)) return null;
   if (isClosedContent(last)) return last;
-  return last.name === 'FuncCall' ? wrappedContent(last) : null;
+  return last.name === TypstNode.FuncCall ? wrappedContent(last) : null;
 }
 
 /** Whether `call` has parentheses, closed. */
 function hasClosedParens(call: SyntaxNode): boolean {
-  const args = call.getChild('Args');
-  return args?.firstChild?.name === 'LeftParen' && args.getChild('RightParen') !== null;
+  const args = call.getChild(TypstNode.Args);
+  return args?.firstChild?.name === TypstNode.LeftParen && args.getChild(TypstNode.RightParen) !== null;
 }
 
 /** The callee of `node` as written, if it is a call: `table.cell`, `z`. */
 function calleeText(p: TypstParseContext, node: SyntaxNode): string | null {
-  return node.name === 'FuncCall' && node.firstChild ? p.text(node.firstChild) : null;
+  return node.name === TypstNode.FuncCall && node.firstChild ? p.text(node.firstChild) : null;
 }
 
 function isComment(node: SyntaxNode): boolean {
@@ -287,7 +287,7 @@ function tableStyle(p: TypstParseContext, call: { from: number; to: number }, pa
   const rowSep = sepOf(between(rows.at(-2)?.at(-1), lastRow[0]), indent.includes('\n') ? `,${indent}` : cellSep);
   return {
     head: [text(call.from, value.from), text(value.to, first.from)],
-    tracks: value.name === 'Array' ? trackSizes(text, value) : null,
+    tracks: value.name === TypstNode.Array ? trackSizes(text, value) : null,
     named: parsed.named.filter((n) => n.from > first.from && n.to <= last.from).map((n) => text(n.from, n.to)),
     cellSep,
     rowSep,

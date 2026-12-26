@@ -1,6 +1,7 @@
 // Raw text (`code`, ```lang … ```): reading a parsed `Raw` node, and writing delimiters around edited code so that
 // Typst reads the text back unchanged. See markup in ../markup.ts.
 import type { SyntaxNode } from '@lezer/common';
+import { TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /** Reads a `Raw` syntax node into its parts; null when it is not closed by a matching delimiter. */
 export function rawCode(node: SyntaxNode, source: string): RawCode | null {
@@ -8,7 +9,7 @@ export function rawCode(node: SyntaxNode, source: string): RawCode | null {
   for (let child = node.firstChild; child; child = child.nextSibling) parts.push(child);
   const open = parts[0];
   const close = parts.at(-1)!;
-  if (node.name !== 'Raw' || parts.length < 2 || open.name !== 'RawDelim' || close.name !== 'RawDelim') return null;
+  if (node.name !== TypstNode.Raw || parts.length < 2 || open.name !== TypstNode.RawDelim || close.name !== TypstNode.RawDelim) return null;
   const fence = open.to - open.from;
   if (close.to - close.from !== fence || close.to !== node.to) return null;
   if (fence < 3) return { fence, lang: null, from: open.to, to: close.from, block: false };
@@ -69,10 +70,10 @@ export function inlineCodeDelimiters(text: string, lang: string | null, fence: n
 /** Between the fences of ```lang …```: the language tag, then the text without the whitespace Typst trims. */
 function fencedText(parts: SyntaxNode[], source: string): { lang: string | null; from: number; to: number } {
   let first = 1;
-  const lang = parts[first].name === 'RawLang' ? source.slice(parts[first].from, parts[first++].to) : null;
-  if (parts[first].name === 'RawTrimmed' && first < parts.length - 1) first++;
+  const lang = parts[first].name === TypstNode.RawLang ? source.slice(parts[first].from, parts[first++].to) : null;
+  if (parts[first].name === TypstNode.RawTrimmed && first < parts.length - 1) first++;
   let last = parts.length - 1;
-  if (last - 1 >= first && parts[last - 1].name === 'RawTrimmed') last--;
+  if (last - 1 >= first && parts[last - 1].name === TypstNode.RawTrimmed) last--;
   const from = parts[first - 1].to;
   return { lang, from, to: Math.max(from, parts[last].from) };
 }

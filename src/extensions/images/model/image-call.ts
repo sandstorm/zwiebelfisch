@@ -3,7 +3,7 @@
 // change. See images in ../images.ts.
 import type { SyntaxNode } from '@lezer/common';
 import { imageCallRange } from './markers';
-import { syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { syntaxTree, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /** The source of argument `name` of the image call `call` (also inside `annotated(..)`), or null if it has none. */
 export function imageArg(call: string, name: string): string | null {
@@ -86,23 +86,23 @@ interface NamedArg {
 /** The argument list of the call in `source` (markup form), if it is exactly one closed `#image(..)` call. */
 function imageCallArgs(source: string): SyntaxNode | null {
   if (!/^#image\(/.test(source)) return null;
-  const func = syntaxTree(source).topNode.getChild('FuncCall');
-  const args = func?.getChild('Args');
-  return args?.lastChild?.name === 'RightParen' && func!.to === source.length ? args : null;
+  const func = syntaxTree(source).topNode.getChild(TypstNode.FuncCall);
+  const args = func?.getChild(TypstNode.Args);
+  return args?.lastChild?.name === TypstNode.RightParen && func!.to === source.length ? args : null;
 }
 
 /** The arguments in an argument list, without spaces and commas. */
 function argNodes(args: SyntaxNode): SyntaxNode[] {
   const result: SyntaxNode[] = [];
   for (let arg = args.firstChild!.nextSibling; arg && arg.to < args.to; arg = arg.nextSibling) {
-    if (arg.name !== 'Space' && arg.name !== 'Comma') result.push(arg);
+    if (arg.name !== TypstNode.Space && arg.name !== TypstNode.Comma) result.push(arg);
   }
   return result;
 }
 
 /** The name of a named argument that has a value; null for any other argument. */
 function argName(source: string, arg: SyntaxNode): string | null {
-  const name = arg.name === 'Named' ? arg.getChild('Ident') : null;
+  const name = arg.name === TypstNode.Named ? arg.getChild(TypstNode.Ident) : null;
   return name && arg.lastChild!.from > name.to ? source.slice(name.from, name.to) : null;
 }
 

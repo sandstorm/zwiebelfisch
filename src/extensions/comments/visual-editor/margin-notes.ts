@@ -5,7 +5,7 @@ import type { Mark as PMMark, Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import type { NodeView } from '@tiptap/pm/view';
 import { MARGIN_NOTE, NOTE_HEAD, noteCallSyntax, printNoteCall, rangeNoteSyntax } from '../model/margin-note-syntax';
-import { children } from '../../../core/typst-syntax/typst-syntax';
+import { children, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { Disposable } from '../../../core/disposable/disposable';
 import { svg, type TypstNodeSpec, type VisualEditorContributions, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
 import type { MenuItem } from '../../../hosts/commands/commands';
@@ -119,7 +119,7 @@ function parseMarginNote(p: TypstParseContext, call: SyntaxNode, marks: readonly
   const { head, text, note } = syntax;
   if (!text) return p.schema.nodes.marginNote.create({ head, note }, null, marks);
   const mark = p.schema.marks.noteRange.create({ head, note, id: p.serial() });
-  return p.inline(children(text.getChild('Markup')!), mark.addToSet(marks));
+  return p.inline(children(text.getChild(TypstNode.Markup)!), mark.addToSet(marks));
 }
 
 const NoteRange = Mark.create({

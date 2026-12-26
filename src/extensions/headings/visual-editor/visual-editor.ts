@@ -1,7 +1,7 @@
 // The heading node and its levels in the text style menu. See headings in ../headings.ts.
 import { textblockTypeInputRule } from '@tiptap/core';
 import Heading from '@tiptap/extension-heading';
-import { children } from '../../../core/typst-syntax/typst-syntax';
+import { children, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { type ChainButton, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 
 /**
@@ -29,8 +29,8 @@ export const HEADING: TypstNodeSpec = {
           standsAlone: true,
           takesLabel: true,
           block: (p, node, sep) => {
-            const level = Math.min(6, (node.getChild('HeadingMarker')?.to ?? node.from + 1) - node.from);
-            const markup = node.getChild('Markup');
+            const level = Math.min(6, (node.getChild(TypstNode.HeadingMarker)?.to ?? node.from + 1) - node.from);
+            const markup = node.getChild(TypstNode.Markup);
             return p.textblock({ type: 'heading', attrs: { level, src: p.text(node), sep } }, node.from, markup ? p.inline(children(markup)) : []);
           },
         },

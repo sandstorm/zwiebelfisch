@@ -2,6 +2,7 @@ import type { SyntaxNode } from '@lezer/common';
 import type { AnyExtension } from '@tiptap/core';
 import type { Mark, Node, Schema } from '@tiptap/pm/model';
 import type { SourceOffset, SourceRange } from '../../../core/typst-document/typst-document';
+import type { TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
 import type { Event } from '../../../core/event-emitter/event-emitter';
 
 /**
@@ -79,7 +80,7 @@ export interface TypstParseContext {
  */
 export interface TypstParseRules {
   /** By syntax node name (`Heading`, `ListItem`, `Raw`, `Strong`, `Ref`). */
-  readonly syntaxNodes?: Readonly<Record<string, {
+  readonly syntaxNodes?: Readonly<Partial<Record<TypstNodeName, {
     /**
      * The block a run of markup (up to a paragraph break) that is exactly this node becomes (`Raw` over several
      * lines: a code block); with `standsAlone`, the block the node always is.
@@ -91,7 +92,7 @@ export interface TypstParseRules {
     readonly takesLabel?: boolean;
     /** The node in running text: a node showing all of its source, or placed content (its text with marks). Such syntax makes its run a paragraph. */
     inline?(p: TypstParseContext, node: SyntaxNode, marks: readonly Mark[]): Node | PlacedNode[] | null;
-  }>>;
+  }>>>;
   /** By the called function's name (`calleeName`); `*` takes the calls no spec names. */
   readonly calls?: Readonly<Record<string, {
     /**

@@ -1,5 +1,6 @@
 // See typst-conversion.ts.
 import type { Node, NodeType, Schema } from '@tiptap/pm/model';
+import type { TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
 import type { Event } from '../../../core/event-emitter/event-emitter';
 import type { DocumentNodeSpec, TypstMarkSpec, TypstParseRules } from './typst-conversion';
 import type { Printed } from './serializer';
@@ -87,5 +88,5 @@ export class TypstConversions {
   }
 }
 
-type SyntaxNodeRule = NonNullable<TypstParseRules['syntaxNodes']>[string];
+type SyntaxNodeRule = NonNullable<NonNullable<TypstParseRules['syntaxNodes']>[TypstNodeName]>;
 type CallRule = NonNullable<TypstParseRules['calls']>[string];

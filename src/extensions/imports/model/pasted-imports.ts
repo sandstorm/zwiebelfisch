@@ -1,7 +1,7 @@
 // What copied Typst needs imported, and the imports pasted Typst gets. See imports in ../imports.ts.
 import { PathReference, ProjectPath } from '../../../core/paths/paths';
 import { minimalChange, SourceOffset, type SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { calculateImportChange, importedNames, quote, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { calculateImportChange, importedNames, quote, syntaxTree, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /** An import copied Typst needs: the module (a project file's path, or a package as written) and the item as written (`a as b`). */
 export interface CopiedImport {
@@ -83,9 +83,9 @@ function namesUsed(text: string): Set<string> {
   syntaxTree(text).iterate({
     enter: (node) => {
       const parent = node.node.parent;
-      const field = parent?.name === 'FieldAccess' && node.node.prevSibling?.name === 'Dot';
-      const argumentName = parent?.name === 'Named' && node.node.prevSibling === null;
-      if ((node.name === 'Ident' || node.name === 'MathIdent') && !field && !argumentName) names.add(text.slice(node.from, node.to));
+      const field = parent?.name === TypstNode.FieldAccess && node.node.prevSibling?.name === TypstNode.Dot;
+      const argumentName = parent?.name === TypstNode.Named && node.node.prevSibling === null;
+      if ((node.name === TypstNode.Ident || node.name === TypstNode.MathIdent) && !field && !argumentName) names.add(text.slice(node.from, node.to));
     },
   });
   return names;
@@ -95,8 +95,8 @@ function namesUsed(text: string): Set<string> {
 function namesBound(text: string): Set<string> {
   const names = new Set(importedNames(text).map((imported) => imported.binding));
   for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name !== 'LetBinding') continue;
-    const name = node.getChild('Ident') ?? node.getChild('Closure')?.getChild('Ident');
+    if (node.name !== TypstNode.LetBinding) continue;
+    const name = node.getChild(TypstNode.Ident) ?? node.getChild(TypstNode.Closure)?.getChild(TypstNode.Ident);
     if (name) names.add(text.slice(name.from, name.to));
   }
   return names;

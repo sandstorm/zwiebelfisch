@@ -2,7 +2,7 @@
 // add-margin-note.ts.
 import type { SyntaxNode } from '@lezer/common';
 import { SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { children, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
+import { children, syntaxTree, TypstNode, type TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * Page margins that `drafting` 0.2.2 can place notes in: it crashes on a page margin that is a single length, or a
@@ -15,7 +15,7 @@ import { children, syntaxTree } from '../../../core/typst-syntax/typst-syntax';
 export function calculatePageMarginChanges(text: string): TextChange[] {
   const changes: TextChange[] = [];
   for (let node = syntaxTree(text).topNode.firstChild; node; node = node.nextSibling) {
-    const margin = node.name === 'SetRule' && name(text, node) === 'page' ? namedArgument(text, node.getChild('Args'), 'margin') : null;
+    const margin = node.name === TypstNode.SetRule && name(text, node) === 'page' ? namedArgument(text, node.getChild(TypstNode.Args), 'margin') : null;
     const uniform = margin ? uniformMargin(text, margin) : null;
     if (margin && uniform !== null) {
       changes.push({ ...SourceRange.of(margin), insert: `(right: ${rightMargin(text, uniform)}, rest: ${slice(text, uniform)})` });
@@ -26,7 +26,7 @@ export function calculatePageMarginChanges(text: string): TextChange[] {
 
 /** The identifier naming `node` (a set rule's function, a named argument's key). */
 function name(text: string, node: SyntaxNode): string {
-  const ident = node.getChild('Ident');
+  const ident = node.getChild(TypstNode.Ident);
   return ident ? slice(text, ident) : '';
 }
 
@@ -36,37 +36,40 @@ function slice(text: string, node: SyntaxNode): string {
 
 /** The value of the named argument `key` in `args`, if it is there. */
 function namedArgument(text: string, args: SyntaxNode | null, key: string): SyntaxNode | null {
-  const named = args?.getChildren('Named').find((arg) => name(text, arg) === key);
+  const named = args?.getChildren(TypstNode.Named).find((arg) => name(text, arg) === key);
   return named ? argumentValue(named) : null;
 }
 
 function argumentValue(named: SyntaxNode): SyntaxNode | null {
   const value = named.lastChild;
-  return value && value.name !== 'Colon' && value.name !== 'Space' ? value : null;
+  return value && value.name !== TypstNode.Colon && value.name !== TypstNode.Space ? value : null;
 }
 
 /** The value all four sides get, if `value` is a literal margin Typst reads as one length; else null. */
 function uniformMargin(text: string, value: SyntaxNode): SyntaxNode | null {
   if (isLength(value)) return value;
-  return value.name === 'Dict' ? uniformDict(text, value) : null;
+  return value.name === TypstNode.Dict ? uniformDict(text, value) : null;
 }
 
 /** A length literal or a sum of them (`1.5cm`, `10%`, `1cm + 5%`). */
 function isLength(node: SyntaxNode): boolean {
-  if (node.name === 'Numeric') return true;
-  if (node.name !== 'Binary') return false;
-  const [left, op, right, ...rest] = children(node).filter((child) => child.name !== 'Space');
-  return rest.length === 0 && ['Plus', 'Minus'].includes(op?.name ?? '') && isLength(left) && isLength(right);
+  if (node.name === TypstNode.Numeric) return true;
+  if (node.name !== TypstNode.Binary) return false;
+  const [left, op, right, ...rest] = children(node).filter((child) => child.name !== TypstNode.Space);
+  return rest.length === 0 && (op?.name === TypstNode.Plus || op?.name === TypstNode.Minus) && isLength(left) && isLength(right);
 }
+
+/** What stands between the entries of a dictionary. */
+const DICT_SYNTAX: ReadonlySet<string> = new Set<TypstNodeName>(['LeftParen', 'RightParen', 'Comma', 'Space']);
 
 /** The one length a margin dictionary of side keys gives all four sides; null if it is not that. */
 function uniformDict(text: string, dict: SyntaxNode): SyntaxNode | null {
-  const entries = children(dict).filter((child) => !['LeftParen', 'RightParen', 'Comma', 'Space'].includes(child.name));
+  const entries = children(dict).filter((child) => !DICT_SYNTAX.has(child.name));
   const sides = new Set<string>();
   const values = new Set<string>();
   for (const entry of entries) {
-    const covered = entry.name === 'Named' ? SIDES[name(text, entry)] : undefined;
-    const length = entry.name === 'Named' ? argumentValue(entry) : null;
+    const covered = entry.name === TypstNode.Named ? SIDES[name(text, entry)] : undefined;
+    const length = entry.name === TypstNode.Named ? argumentValue(entry) : null;
     if (!covered || !length || !isLength(length)) return null;
     covered.forEach((side) => sides.add(side));
     values.add(slice(text, length));

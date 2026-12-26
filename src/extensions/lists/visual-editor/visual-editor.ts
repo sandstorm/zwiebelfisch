@@ -6,6 +6,7 @@ import { Fragment, type Node } from '@tiptap/pm/model';
 import { svg, type ChainButton, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 import { type TypstParseContext, type TypstSerializeState } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 import { TASK_BOX } from './task-lists';
+import { TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 const LIST: Omit<TypstNodeSpec, 'name'> = {
   typst: { toTypst: (state, list, pos) => state.blocks(list, pos + 1, '\n') },
@@ -115,7 +116,7 @@ const ANCHORS = { sep: { default: null, rendered: false } };
  * (a heading first), or if it is a task with more than a paragraph (whose box an edit would escape).
  */
 function parseListItem(p: TypstParseContext, node: SyntaxNode, sep: string | null): Node | null {
-  const markup = node.getChild('Markup');
+  const markup = node.getChild(TypstNode.Markup);
   if (!markup) return null;
   const { content, src, indent } = p.itemBlocks(markup);
   const type = p.schema.nodes.listItem;

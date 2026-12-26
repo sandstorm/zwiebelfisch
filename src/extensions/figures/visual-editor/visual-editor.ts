@@ -3,7 +3,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { Node } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type Transaction } from '@tiptap/pm/state';
-import { callArguments, children, hasOnlyArguments, isClosedContent, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, children, hasOnlyArguments, isClosedContent, withHash, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import type { TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 import type { TypstSerializeState, TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 
@@ -231,21 +231,21 @@ function figureBody(p: TypstParseContext, node: SyntaxNode): PMNode | null {
 
 /** Among named arguments, the caption: null if there is none, undefined if the arguments cannot be modelled. */
 function captionArg(p: TypstParseContext, args: SyntaxNode[]): CaptionArg | null | undefined {
-  const names = args.map((a) => (a.name === 'Named' ? a.getChild('Ident') : null));
+  const names = args.map((a) => (a.name === TypstNode.Named ? a.getChild(TypstNode.Ident) : null));
   if (names.some((n) => n === null)) return undefined;
   const captions = args.filter((_, i) => p.text(names[i]!) === 'caption');
   if (captions.length === 0) return null;
   const [arg] = captions;
   const content = arg.lastChild!;
-  return captions.length === 1 && isClosedContent(content) && p.isOneParagraph(children(content.getChild('Markup')!)) ? { arg, content } : undefined;
+  return captions.length === 1 && isClosedContent(content) && p.isOneParagraph(children(content.getChild(TypstNode.Markup)!)) ? { arg, content } : undefined;
 }
 
 /** A content block's markup without the spaces at its edges, and where that lies. */
 function captionContent(block: SyntaxNode): { from: number; to: number; nodes: SyntaxNode[] } {
-  const markup = block.getChild('Markup')!;
+  const markup = block.getChild(TypstNode.Markup)!;
   const nodes = children(markup);
-  while (nodes[0]?.name === 'Space') nodes.shift();
-  while (nodes.at(-1)?.name === 'Space') nodes.pop();
+  while (nodes[0]?.name === TypstNode.Space) nodes.shift();
+  while (nodes.at(-1)?.name === TypstNode.Space) nodes.pop();
   const from = nodes[0]?.from ?? markup.from;
   return { from, to: nodes.at(-1)?.to ?? from, nodes };
 }

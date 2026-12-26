@@ -2,7 +2,7 @@
 import { Extension } from '@tiptap/core';
 import { Disposable } from '../../../core/disposable/disposable';
 import type { TypstDocument } from '../../../core/typst-document/typst-document';
-import { escapeAfterSyntax } from '../../../core/typst-syntax/typst-syntax';
+import { escapeAfterSyntax, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { referenceSyntax } from '../model/reference-syntax';
 import type { ProjectLabels } from '../model/label-index';
 import { svg, type CompletionItem, type CompletionItemProvider, type TypstNodeSpec, type VisualEditorContributions, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
@@ -66,8 +66,8 @@ const REFERENCE: TypstNodeSpec = {
       syntaxNodes: {
         Ref: {
           inline: (p, node, marks) => {
-            const marker = node.getChild('RefMarker')!;
-            const supplement = node.getChild('ContentBlock');
+            const marker = node.getChild(TypstNode.RefMarker)!;
+            const supplement = node.getChild(TypstNode.ContentBlock);
             const attrs = { target: p.source.slice(marker.from + 1, marker.to), supplement: supplement ? p.text(supplement) : null };
             return p.schema.nodes.reference.create(attrs, null, marks);
           },

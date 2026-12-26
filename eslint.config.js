@@ -135,6 +135,21 @@ export default tseslint.config(
     rules: { 'local/dependencies': ['error', { rules: layers }] },
   },
   {
+    // Names of the Typst grammar's nodes come from `TypstNode` (core/typst-syntax): a mistyped string would never match.
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          "BinaryExpression[left.property.name='name'] > Literal.right[value=/^[A-Z]/]",
+          "BinaryExpression[left.expression.property.name='name'] > Literal.right[value=/^[A-Z]/]",
+          'CallExpression[callee.property.name=/^getChild(ren)?$/] > Literal.arguments',
+        ].map((selector) => ({ selector, message: 'Name nodes of the Typst grammar with TypstNode (core/typst-syntax).' })),
+      ],
+    },
+  },
+  {
     // core/ is the models everything builds on: no collaboration library (the collaboration extension binds a Y.Text
     // to a TypstDocument from outside), no editor library, no DOM (fetch, Blob and streams are fine: workers have them).
     files: ['src/core/**/*.ts'],

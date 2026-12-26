@@ -1,6 +1,6 @@
 // Reading labels and references out of one file: Typst source (Lezer) or a BibTeX bibliography. See ../labels.ts.
 import type { SyntaxNode } from '@lezer/common';
-import { callArguments, calleeName, sourceText, syntaxTree, withHash, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, calleeName, sourceText, syntaxTree, withHash, type TypstSource, TypstNode, type TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
 import { SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
 
 export interface Scan {
@@ -25,8 +25,8 @@ export function scanTypst(source: TypstSource): Scan {
   const scan: Scan = { labels: [], references: new Map() };
   const cursor = syntaxTree(source).cursor();
   do {
-    if (cursor.name === 'Label' && labels(cursor.node)) scan.labels.push(labelAt(cursor.node, text));
-    if (cursor.name === 'RefMarker') {
+    if (cursor.name === TypstNode.Label && labels(cursor.node)) scan.labels.push(labelAt(cursor.node, text));
+    if (cursor.name === TypstNode.RefMarker) {
       const name = text.slice(cursor.from + 1, cursor.to);
       scan.references.set(name, (scan.references.get(name) ?? 0) + 1);
     }
@@ -49,7 +49,7 @@ export function calculateReferenceRenames(source: TypstSource, from: string, to:
   const edits: TextChange[] = [];
   const cursor = syntaxTree(source).cursor();
   do {
-    if (cursor.name === 'RefMarker' && text.slice(cursor.from + 1, cursor.to) === from) edits.push({ from: SourceOffset.of(cursor.from + 1), to: SourceOffset.of(cursor.to), insert: to });
+    if (cursor.name === TypstNode.RefMarker && text.slice(cursor.from + 1, cursor.to) === from) edits.push({ from: SourceOffset.of(cursor.from + 1), to: SourceOffset.of(cursor.to), insert: to });
   } while (cursor.next());
   return edits;
 }
@@ -67,13 +67,13 @@ export function findLabelLinks(source: TypstSource): LabelLink[] {
   const found: LabelLink[] = [];
   const cursor = syntaxTree(source).cursor();
   do {
-    if (cursor.name === 'Ref') {
-      const marker = cursor.node.getChild('RefMarker');
+    if (cursor.name === TypstNode.Ref) {
+      const marker = cursor.node.getChild(TypstNode.RefMarker);
       if (marker) found.push({ name: text.slice(marker.from + 1, marker.to), range: SourceRange.of(cursor) });
     }
-    if (cursor.name === 'FuncCall' && calleeName(cursor.node, text) === 'link') {
+    if (cursor.name === TypstNode.FuncCall && calleeName(cursor.node, text) === 'link') {
       const [target] = callArguments(cursor.node);
-      if (target?.name === 'Label') found.push({ name: text.slice(target.from + 1, target.to - 1), range: withHash(cursor.node) });
+      if (target?.name === TypstNode.Label) found.push({ name: text.slice(target.from + 1, target.to - 1), range: withHash(cursor.node) });
     }
   } while (cursor.next());
   return found;
@@ -84,24 +84,24 @@ export function findLabel(source: TypstSource, name: string): SourceOffset | nul
   const text = sourceText(source);
   const cursor = syntaxTree(source).cursor();
   do {
-    if (cursor.name === 'Label' && labels(cursor.node) && text.slice(cursor.from + 1, cursor.to - 1) === name) return SourceOffset.of(cursor.from);
+    if (cursor.name === TypstNode.Label && labels(cursor.node) && text.slice(cursor.from + 1, cursor.to - 1) === name) return SourceOffset.of(cursor.from);
   } while (cursor.next());
   return null;
 }
 
 /** Whether a label labels what is before it: in markup, not a label value in code (`#link(<intro>)`). */
 function labels(label: SyntaxNode): boolean {
-  return label.parent?.name !== 'Args';
+  return label.parent?.name !== TypstNode.Args;
 }
 
 /** A label and the element before it (spaces skipped), which it labels. */
 function labelAt(label: SyntaxNode, text: string): FoundLabel {
   const name = text.slice(label.from + 1, label.to - 1);
   let element = label.prevSibling;
-  while (element?.name === 'Space') element = element.prevSibling;
-  if (element?.name === 'Heading') return { name, kind: 'heading', title: plainText(element.getChild('Markup'), text) };
-  if (element?.name === 'Equation') return { name, kind: 'equation', title: null };
-  if (element?.name === 'FuncCall' && callee(element, text) === 'figure') return { name, ...figure(element, text) };
+  while (element?.name === TypstNode.Space) element = element.prevSibling;
+  if (element?.name === TypstNode.Heading) return { name, kind: 'heading', title: plainText(element.getChild(TypstNode.Markup), text) };
+  if (element?.name === TypstNode.Equation) return { name, kind: 'equation', title: null };
+  if (element?.name === TypstNode.FuncCall && callee(element, text) === 'figure') return { name, ...figure(element, text) };
   return { name, kind: null, title: null };
 }
 
@@ -112,8 +112,8 @@ function plainText(markup: SyntaxNode | null, text: string): string | null {
   const visit = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (WORDS.has(child.name)) words.push(text.slice(child.from, child.to));
-      else if (child.name === 'Space') words.push(' ');
-      else if (child.name === 'Strong' || child.name === 'Emph') visit(child.getChild('Markup') ?? child);
+      else if (child.name === TypstNode.Space) words.push(' ');
+      else if (child.name === TypstNode.Strong || child.name === TypstNode.Emph) visit(child.getChild(TypstNode.Markup) ?? child);
     }
   };
   visit(markup);
@@ -121,28 +121,28 @@ function plainText(markup: SyntaxNode | null, text: string): string | null {
   return plain || null;
 }
 
-const WORDS = new Set(['Text', 'SmartQuote', 'Shorthand', 'Ref']);
+const WORDS: ReadonlySet<string> = new Set<TypstNodeName>(['Text', 'SmartQuote', 'Shorthand', 'Ref']);
 
 /** The identifier a call or named argument starts with. */
 function callee(node: SyntaxNode, text: string): string {
-  const ident = node.getChild('Ident') ?? node.firstChild;
+  const ident = node.getChild(TypstNode.Ident) ?? node.firstChild;
   return ident ? text.slice(ident.from, ident.to) : '';
 }
 
 /** A figure's kind (by what it shows: an image, a table, raw text) and its caption. */
 function figure(call: SyntaxNode, text: string): { kind: LabelKind; title: string | null } {
   const args: SyntaxNode[] = [];
-  for (let arg = call.getChild('Args')?.firstChild ?? null; arg; arg = arg.nextSibling) args.push(arg);
+  for (let arg = call.getChild(TypstNode.Args)?.firstChild ?? null; arg; arg = arg.nextSibling) args.push(arg);
   const body = args.find((arg) => !NOT_BODY.has(arg.name));
-  const caption = args.find((arg) => arg.name === 'Named' && callee(arg, text) === 'caption');
-  return { kind: figureKind(body, text), title: plainText(caption?.getChild('ContentBlock')?.getChild('Markup') ?? null, text) };
+  const caption = args.find((arg) => arg.name === TypstNode.Named && callee(arg, text) === 'caption');
+  return { kind: figureKind(body, text), title: plainText(caption?.getChild(TypstNode.ContentBlock)?.getChild(TypstNode.Markup) ?? null, text) };
 }
 
-const NOT_BODY = new Set(['LeftParen', 'RightParen', 'Comma', 'Space', 'Named']);
+const NOT_BODY: ReadonlySet<string> = new Set<TypstNodeName>(['LeftParen', 'RightParen', 'Comma', 'Space', 'Named']);
 
 function figureKind(body: SyntaxNode | undefined, text: string): LabelKind {
   if (!body) return 'figure';
-  return FIGURE_KINDS[body.name === 'FuncCall' ? callee(body, text) : body.name] ?? 'figure';
+  return FIGURE_KINDS[body.name === TypstNode.FuncCall ? callee(body, text) : body.name] ?? 'figure';
 }
 
-const FIGURE_KINDS: Record<string, LabelKind> = { table: 'table', Raw: 'listing' };
+const FIGURE_KINDS: Record<string, LabelKind> = { table: 'table', [TypstNode.Raw]: 'listing' };

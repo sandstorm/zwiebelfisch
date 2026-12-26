@@ -49,6 +49,7 @@ Rules for anyone changing the code, people and coding agents alike. *THIS CHAPTE
 - *Names say what it does:* compute without applying is `calculate…` (`calculateImportChange`).
 - *Commands out, events back:* `FileChange`, `TextChange` go out; `onDid…` events come back; indexes (`LabelIndex`) are read models. Nobody calls `refresh()`. Typing does not wait for them: a `ProjectIndex` reads changed files once the typing pauses, or when someone asks before.
 - *Value types, not bare strings and numbers:* branded types with a same-named companion (`ProjectPath.parse`, `SourceOffset.of`), parsed at the edges (public API, Yjs, storage, engine). Framework numbers stay as they are; conversions live in one place (`sourceToPos` / `posToSource`).
+- *Nodes of the Typst grammar are `TypstNode.FuncCall`,* not `'FuncCall'` (`core/typst-syntax`; lint checks it). The names come from the parser package, so one that an update renames is a type error instead of a rule that never matches.
 - *Unions discriminate on `kind`;* wire messages (room, worker) on `type`.
 - *No "main file vs. the rest" special cases* in the API.
 

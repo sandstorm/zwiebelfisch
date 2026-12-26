@@ -1,5 +1,5 @@
 import type { SyntaxNode } from '@lezer/common';
-import { callArguments, calleeName, children, syntaxTree, trailingContent } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, calleeName, children, syntaxTree, trailingContent, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /**
  * `src` split into a note call's parts; null unless it is exactly one margin note call.
@@ -17,7 +17,7 @@ import { callArguments, calleeName, children, syntaxTree, trailingContent } from
 export function parseNoteCall(src: string): NoteCall | null {
   const hash = syntaxTree(src).topNode.firstChild;
   const call = hash?.nextSibling;
-  if (hash?.name !== 'Hash' || hash.from !== 0 || call?.to !== src.length || call.nextSibling) return null;
+  if (hash?.name !== TypstNode.Hash || hash.from !== 0 || call?.to !== src.length || call.nextSibling) return null;
   const syntax = noteCallSyntax(src, call);
   if (!syntax) return null;
   const { head, text, note } = syntax;
@@ -65,7 +65,7 @@ export function printNoteCall({ head, text, note }: NoteCall): string {
  */
 export function noteCallSyntax(source: string, call: SyntaxNode): NoteCallSyntax | null {
   const blocks = callsMarginNote(source, call) ? trailingContent(call) : null;
-  const namedOnly = callArguments(call).every((arg) => arg.name === 'Named');
+  const namedOnly = callArguments(call).every((arg) => arg.name === TypstNode.Named);
   if (!blocks || blocks.length < 1 || blocks.length > 2 || !namedOnly || hasError(call)) return null;
   const text = blocks.length === 2 ? blocks[0] : null;
   if (text && !isOneParagraph(text)) return null;
@@ -80,7 +80,7 @@ export function noteCallSyntax(source: string, call: SyntaxNode): NoteCallSyntax
 export function isNoteCallAt(source: string, from: number, to: number): boolean {
   const hash = syntaxTree(source).resolveInner(from, 1);
   const call = hash.nextSibling;
-  return hash.name === 'Hash' && hash.from === from && isMarkup(hash.parent)
+  return hash.name === TypstNode.Hash && hash.from === from && isMarkup(hash.parent)
     && call?.from === from + 1 && call.to === to && noteCallSyntax(source, call) !== null;
 }
 
@@ -106,14 +106,14 @@ export function escapeText(text: string): string {
 /** A call of `margin-note` right after its `#`. */
 function callsMarginNote(source: string, call: SyntaxNode): boolean {
   const hash = call.prevSibling;
-  return call.name === 'FuncCall' && hash?.name === 'Hash' && hash.to === call.from && calleeName(call, source) === MARGIN_NOTE;
+  return call.name === TypstNode.FuncCall && hash?.name === TypstNode.Hash && hash.to === call.from && calleeName(call, source) === MARGIN_NOTE;
 }
 
 function hasError(node: SyntaxNode): boolean {
   let found = false;
   node.toTree().iterate({
     enter: (child) => {
-      if (child.type.isError || child.name === 'Error') found = true;
+      if (child.type.isError || child.name === TypstNode.Error) found = true;
       return !found;
     },
   });
@@ -122,12 +122,12 @@ function hasError(node: SyntaxNode): boolean {
 
 /** A content block with markup that is not empty and has no paragraph break. */
 function isOneParagraph(block: SyntaxNode): boolean {
-  const markup = block.getChild('Markup');
-  return markup !== null && markup.firstChild !== null && !children(markup).some((n) => n.name === 'Parbreak');
+  const markup = block.getChild(TypstNode.Markup);
+  return markup !== null && markup.firstChild !== null && !children(markup).some((n) => n.name === TypstNode.Parbreak);
 }
 
 function isMarkup(node: SyntaxNode | null): boolean {
-  return node?.name === 'Markup' || node?.name === 'Typst';
+  return node?.name === TypstNode.Markup || node?.type.isTop === true;
 }
 
 /** Escapes `[` and `]` without a partner. */

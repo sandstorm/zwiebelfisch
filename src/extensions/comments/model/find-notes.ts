@@ -3,7 +3,7 @@
 import { SourceOffset } from '../../../core/typst-document/typst-document';
 import { noteCallSyntax } from './margin-note-syntax';
 import { readThread, type NoteMessage } from './note-thread';
-import { sourceText, syntaxTree, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
+import { sourceText, syntaxTree, type TypstSource, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 
 /** Every margin note of `source` (as the Visual editor knows them) with at least one message, in source order. */
 export function findNotes(source: TypstSource): FoundNote[] {
@@ -12,7 +12,7 @@ export function findNotes(source: TypstSource): FoundNote[] {
   syntaxTree(source).iterate({
     enter: (node) => {
       const hash = node.node.prevSibling;
-      if (node.name !== 'FuncCall' || hash?.name !== 'Hash' || hash.to !== node.from) return;
+      if (node.name !== TypstNode.FuncCall || hash?.name !== TypstNode.Hash || hash.to !== node.from) return;
       const note = noteCallSyntax(text, node.node);
       const messages = note ? readThread(note.note) : [];
       // the note's markup ends right before the call's last `]`

@@ -1,7 +1,7 @@
 // Tests for typst-syntax.ts: findFilePaths and reading calls.
 import { typstParser } from 'codemirror-lang-typst/lezer';
 import { describe, expect, it } from 'vitest';
-import { callArguments, calleeName, findFilePaths, hasOnlyArguments, namedArgument, syntaxTree, trailingContent, withHash } from './typst-syntax';
+import { callArguments, calleeName, findFilePaths, hasOnlyArguments, namedArgument, syntaxTree, trailingContent, TypstNode, withHash } from './typst-syntax';
 import { SourceOffset, TypstDocument } from '../typst-document/typst-document';
 
 const SOURCE = `#import "template.typ": template
@@ -19,6 +19,13 @@ const SOURCE = `#import "template.typ": template
 `;
 
 const text = (from: number, to: number) => SOURCE.slice(from, to);
+
+describe('TypstNode', () => {
+  it("has the name of every node the parser makes, but the tree's top", () => {
+    const names = typstParser.nodeSet.types.filter((type) => type.name && !type.isTop).map((type) => type.name);
+    expect(Object.values(TypstNode).sort()).toEqual(names.sort());
+  });
+});
 
 describe('syntaxTree', () => {
   it('parses a text on every call, keeps nothing between calls', () => {

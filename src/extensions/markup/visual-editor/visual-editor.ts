@@ -12,7 +12,7 @@ import Strike from '@tiptap/extension-strike';
 import Underline from '@tiptap/extension-underline';
 import type { Mark, Node } from '@tiptap/pm/model';
 import type { WindowApi } from '../../../hosts/window/window';
-import { callArguments, children, decodeString, namedArgument, quote, trailingContent, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, children, decodeString, namedArgument, quote, trailingContent, withHash, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { svg, type Anchor, type ChainButton, type FloatingBar, type TypstNodeSpec, type VisualEditorMenuContext } from '../../../hosts/visual-editor/visual-editor';
 import type { MenuItem } from '../../../hosts/commands/commands';
 import { type Around, type PlacedNode, type TypstMarkSpec, type TypstSerializeState, type TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
@@ -68,7 +68,7 @@ export const ITALIC: TypstMarkSpec = {
 function delimited(markName: string) {
   return (p: TypstParseContext, node: SyntaxNode, marks: readonly Mark[]): PlacedNode[] | null => {
     const parts = children(node);
-    const markup = node.getChild('Markup');
+    const markup = node.getChild(TypstNode.Markup);
     if (parts.length !== 3 || !markup || parts[2].name !== parts[0].name) return null;
     return p.inline(children(markup), p.schema.marks[markName].create().addToSet(marks));
   };
@@ -79,7 +79,7 @@ function plainCall(func: string, markName: string) {
   return (p: TypstParseContext, call: SyntaxNode, marks: readonly Mark[]): PlacedNode[] | null => {
     const blocks = trailingContent(call);
     if (blocks?.length !== 1 || p.source.slice(call.from, blocks[0].from) !== func) return null;
-    const content = children(blocks[0].getChild('Markup')!);
+    const content = children(blocks[0].getChild(TypstNode.Markup)!);
     if (content.length === 0 || !p.isOneParagraph(content)) return null;
     return p.inline(content, p.schema.marks[markName].create().addToSet(marks));
   };
@@ -158,10 +158,10 @@ export const LINK: TypstMarkSpec = {
 function parseLinkCall(p: TypstParseContext, call: SyntaxNode, marks: readonly Mark[]): PlacedNode[] | null {
   const [url, ...others] = callArguments(call);
   const blocks = trailingContent(call);
-  if (url?.name !== 'Str' || others.length > 0 || blocks?.length !== 1) return null;
+  if (url?.name !== TypstNode.Str || others.length > 0 || blocks?.length !== 1) return null;
   const href = decodeString(p.text(url));
-  const content = children(blocks[0].getChild('Markup')!);
-  if (href === null || content.length === 0 || content.some((n) => n.name === 'Parbreak')) return null;
+  const content = children(blocks[0].getChild(TypstNode.Markup)!);
+  if (href === null || content.length === 0 || content.some((n) => n.name === TypstNode.Parbreak)) return null;
   return p.inline(content, p.schema.marks.link.create({ href }).addToSet(marks));
 }
 
@@ -316,7 +316,7 @@ function parseBlockquote(p: TypstParseContext, call: SyntaxNode, sep: string | n
 /** Named arguments only, `block: true` among them. */
 function isBlockQuoteArgs(p: TypstParseContext, call: SyntaxNode): boolean {
   const block = namedArgument(call, 'block', p.source);
-  return callArguments(call).every((a) => a.name === 'Named') && block !== null && p.text(block) === 'true';
+  return callArguments(call).every((a) => a.name === TypstNode.Named) && block !== null && p.text(block) === 'true';
 }
 
 /** How a block quote's source lies around its content: `#quote(..)[` and `]`, with any whitespace inside. */

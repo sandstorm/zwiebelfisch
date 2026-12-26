@@ -1,7 +1,7 @@
 // What the alignment extension contributes to the Visual editor. See ../alignment.ts.
 import type { SyntaxNode } from '@lezer/common';
 import type { Node } from '@tiptap/pm/model';
-import { callArguments, children, namedArgument, trailingContent, withHash } from '../../../core/typst-syntax/typst-syntax';
+import { callArguments, children, namedArgument, trailingContent, withHash, TypstNode } from '../../../core/typst-syntax/typst-syntax';
 import { svg, type ChainButton, type Submenu, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 import { type TypstSerializeState, type TypstParseContext } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 import { alignArgs, type TextAlignment } from '../model/alignment-syntax';
@@ -57,8 +57,8 @@ export const ALIGN_MENU: Submenu = {
 /** `#align(<literal alignment>)[..]`: an alignment block whose content is parsed like the document's. */
 function parseAlignment(p: TypstParseContext, call: SyntaxNode, sep: string | null): Node | null {
   const blocks = trailingContent(call);
-  const open = call.getChild('Args')?.getChild('LeftParen');
-  const close = call.getChild('Args')?.getChild('RightParen');
+  const open = call.getChild(TypstNode.Args)?.getChild(TypstNode.LeftParen);
+  const close = call.getChild(TypstNode.Args)?.getChild(TypstNode.RightParen);
   if (blocks?.length !== 1 || !open || !close) return null;
   const argText = p.source.slice(open.to, close.from);
   if (!alignArgs(argText)) return null;
@@ -93,7 +93,7 @@ function parseJustified(p: TypstParseContext, call: SyntaxNode, sep: string | nu
   const justify = namedArgument(call, 'justify', p.source);
   const value = justify && p.text(justify);
   if (blocks?.length !== 1 || callArguments(call).length !== 1 || (value !== 'true' && value !== 'false')) return null;
-  const content = children(blocks[0].getChild('Markup')!);
+  const content = children(blocks[0].getChild(TypstNode.Markup)!);
   if (content.length === 0 || !p.isOneParagraph(content)) return null;
   const range = withHash(call);
   const attrs = { src: p.text(range), sep, justify: value === 'true' };

@@ -5,7 +5,7 @@ import type { PlacedNode, TypstParseContext } from './typst-conversion';
 import type { TypstConversions } from './typst-conversions';
 import { type BlockLabel, labelAfterBlock, splitTrailingLabel } from './labels';
 import { layout } from './unchanged-nodes';
-import { calleeName, children, sourceText, syntaxTree, type TypstSource } from '../../../core/typst-syntax/typst-syntax';
+import { calleeName, children, sourceText, syntaxTree, type TypstSource, TypstNode, type TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
 import { type SourceOffset, SourceRange } from '../../../core/typst-document/typst-document';
 
 /**
@@ -44,11 +44,11 @@ class TypstToProseMirrorParser implements TypstParseContext {
   }
 
   blockCall(call: SyntaxNode): Node | null {
-    return call.name === 'FuncCall' ? this.callBlock(call, null) : null;
+    return call.name === TypstNode.FuncCall ? this.callBlock(call, null) : null;
   }
 
   blocks(content: SyntaxNode): { content: Node[]; from: SourceOffset; to: SourceOffset } {
-    const markup = content.getChild('Markup')!;
+    const markup = content.getChild(TypstNode.Markup)!;
     const segments = this.segment(children(markup));
     const from = segments[0]?.from ?? markup.from;
     const to = segments.length > 0 ? end(segments.at(-1)!) : markup.from;
@@ -82,7 +82,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
   }
 
   isOneParagraph(nodes: readonly SyntaxNode[]): boolean {
-    return nodes.every((n) => n.name !== 'Parbreak' && !this.isStandalone(n));
+    return nodes.every((n) => n.name !== TypstNode.Parbreak && !this.isStandalone(n));
   }
 
   textblock({ type, attrs, contentTo }: { type: string; attrs: { src: string } & Record<string, unknown>; contentTo?: number }, from: number, content: PlacedNode[]): Node {
@@ -127,7 +127,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
     const segments: Segment[] = [];
     let run: SyntaxNode[] = [];
     const flushRun = () => {
-      while (run.length > 0 && run.at(-1)!.name === 'Space') run.pop();
+      while (run.length > 0 && run.at(-1)!.name === TypstNode.Space) run.pop();
       if (run.length > 0) {
         const { content, label } = splitTrailingLabel(run);
         segments.push({ kind: 'run', nodes: content, from: content[0].from, to: content.at(-1)!.to, label });
@@ -138,11 +138,11 @@ class TypstToProseMirrorParser implements TypstParseContext {
       if (this.isStandalone(node)) {
         flushRun();
         segments.push({ kind: 'block', nodes: [node], from: node.from, to: node.to, label: null });
-      } else if (node.name === 'Parbreak') {
+      } else if (node.name === TypstNode.Parbreak) {
         flushRun();
       } else if (run.length === 0 && this.labelsLastBlock(segments.at(-1), nodes, index)) {
         segments.at(-1)!.label = node;
-      } else if (node.name !== 'Space' || run.length > 0) {
+      } else if (node.name !== TypstNode.Space || run.length > 0) {
         run.push(node);
       }
     });
@@ -201,14 +201,14 @@ class TypstToProseMirrorParser implements TypstParseContext {
   /** Syntax that makes a run a paragraph: text, inline syntax a spec models, calls that belong in running text. */
   private isProse(node: SyntaxNode): boolean {
     if (TEXT.has(node.name) || this.grammar.syntaxNode(node.name).some((rule) => rule.inline)) return true;
-    const rules = node.name === 'FuncCall' ? this.grammar.call(calleeName(node, this.source), 'inline') : [];
+    const rules = node.name === TypstNode.FuncCall ? this.grammar.call(calleeName(node, this.source), 'inline') : [];
     return rules.some((rule) => rule.inRunningText?.(this, node) ?? true);
   }
 
   /** A run that is exactly one `#func(..)` call: the block the calls' rules make of it. */
   private runCall(segment: Segment, sep: string | null): Node | null {
     const [hash, call, ...rest] = segment.nodes;
-    if (hash.name !== 'Hash' || call?.name !== 'FuncCall' || call.from !== hash.to || rest.length > 0) return null;
+    if (hash.name !== TypstNode.Hash || call?.name !== TypstNode.FuncCall || call.from !== hash.to || rest.length > 0) return null;
     return this.callBlock(call, sep);
   }
 
@@ -250,7 +250,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
   /** Parses `nodes[index]`, or a `#` together with the expression after it as one piece of code. */
   private parseAt(nodes: readonly SyntaxNode[], index: number, marks: readonly Mark[]): { placed: PlacedNode[]; to: number; last: number } {
     const node = nodes[index];
-    const code = node.name === 'Hash' && nodes[index + 1]?.from === node.to ? nodes[index + 1] : null;
+    const code = node.name === TypstNode.Hash && nodes[index + 1]?.from === node.to ? nodes[index + 1] : null;
     const to = code ? code.to : node.to;
     const src = this.source.slice(node.from, to);
     const parsed = (code ? this.codeNode(code, marks) : this.inlineNode(node, src, marks)) ?? this.raw(src, marks);
@@ -270,7 +270,7 @@ class TypstToProseMirrorParser implements TypstParseContext {
 
   /** The expression after a `#`: a call some spec models in running text (a link, a margin note), else raw. */
   private codeNode(node: SyntaxNode, marks: readonly Mark[]): Node | PlacedNode[] | null {
-    if (node.name !== 'FuncCall') return null;
+    if (node.name !== TypstNode.FuncCall) return null;
     for (const rule of this.grammar.call(calleeName(node, this.source), 'inline')) {
       const parsed = rule.inline!(this, node, marks);
       if (parsed) return parsed;
@@ -305,16 +305,18 @@ function commonIndent(lines: readonly string[]): string {
 }
 
 /** Syntax the framework itself shows as text; any inline syntax a spec models counts as prose too. */
-const TEXT = new Set(['Text', 'Escape', 'Shorthand', 'SmartQuote']);
+const TEXT: ReadonlySet<string> = new Set<TypstNodeName>(['Text', 'Escape', 'Shorthand', 'SmartQuote']);
 
 /** The framework's own inline syntax: text, newlines, escapes and shorthands. */
-const INLINE: Record<string, (p: TypstToProseMirrorParser, src: string, marks: readonly Mark[]) => Node> = {
+const INLINE: Readonly<Record<string, InlineParser>> = {
   Text: (p, src, marks) => p.schema.text(src, marks),
   SmartQuote: (p, src, marks) => p.schema.text(src, marks),
   Space: (p, src, marks) => (src.includes('\n') ? p.schema.nodes.softBreak.create({ src }) : p.schema.text(src, marks)),
   Escape: (p, src, marks) => p.sourceText(src, decodeEscape(src), marks),
   Shorthand: (p, src, marks) => (src in SHORTHANDS ? p.sourceText(src, SHORTHANDS[src], marks) : p.raw(src, marks)),
-};
+} satisfies Partial<Record<TypstNodeName, InlineParser>>;
+
+type InlineParser = (p: TypstToProseMirrorParser, src: string, marks: readonly Mark[]) => Node;
 
 function decodeEscape(src: string): string {
   const unicode = /^\\u\{([0-9a-fA-F]+)\}$/.exec(src);
