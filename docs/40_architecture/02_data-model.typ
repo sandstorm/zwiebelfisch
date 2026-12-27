@@ -129,7 +129,7 @@ The `collaboration` extension shares the project through one #link("https://yjs.
   [`files`], [`Y.Map<path, Y.Text>`: every `.typ` file], [all],
   [awareness], [`user`, `cursor` (relative positions): other users' carets], [all],
   [`project`], [`main`, the main file's path], [plain],
-  [`assets`], [the other files: blob sha, or uploaded bytes not committed yet], [GitLab],
+  [`assets`], [the other files: blob sha, or bytes not committed yet (uploaded or changed; the last change of a file wins)], [GitLab],
   [`meta`], [written by the server only: the base commit, `changes`, `conflict`, `commitFailure`, `autoCommit`, `pulledIn`, `guestEditable`], [GitLab],
 )
 

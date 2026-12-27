@@ -33,12 +33,10 @@ export async function mountWorkbook(
   const root = createRoot(container);
   root.render(createElement(IronCalc, { model, rootContainer: container }));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // The UI changes the model directly; every change also queues a diff (meant for collaboration).
   const check = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (model.flushSendQueue().length === 0) return;
-      edited();
+      if (takeDiffs(model)) edited();
     }, SAVE_DELAY);
   };
   const events = ['keyup', 'pointerup', 'paste', 'cut', 'drop', 'change', 'focusout'];
@@ -52,6 +50,15 @@ export async function mountWorkbook(
       model.free();
     },
   };
+}
+
+/**
+ * What was edited in `model` since the last call, as IronCalc's diffs (the UI changes the model directly, and every
+ * change queues one); null: nothing. An empty queue is one byte: the number of its diffs.
+ */
+function takeDiffs(model: Model): Uint8Array | null {
+  const diffs = model.flushSendQueue();
+  return diffs.length > 1 ? diffs : null;
 }
 
 /** A mounted workbook; edits are reported through the `onEdit` given to `mountWorkbook`. */

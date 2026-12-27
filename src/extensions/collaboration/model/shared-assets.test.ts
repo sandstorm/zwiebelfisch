@@ -42,6 +42,28 @@ describe('SharedAssets', () => {
     expect(a.assets.size).toBe(0);
   });
 
+  it('shares a changed file, as a change: an editor that shows it stays open', () => {
+    const a = client({ '/data.csv': 'a' });
+    const b = client();
+    connect(a.ydoc, b.ydoc);
+    const kinds: string[] = [];
+    b.project.onDidChangeFile((change) => kinds.push(change.kind));
+    a.project.apply({ kind: 'update', path: path('/data.csv'), content: 'b' });
+    expect(b.project.content(path('/data.csv'))).toEqual(new TextEncoder().encode('b'));
+    expect(kinds).toEqual(['update']);
+    b.project.apply({ kind: 'update', path: path('/data.csv'), content: 'c' });
+    expect(a.project.content(path('/data.csv'))).toEqual(new TextEncoder().encode('c'));
+  });
+
+  it('puts a change of a repository file into the room, for the next commit', async () => {
+    const ydoc = new Y.Doc();
+    ydoc.getMap(ASSETS_MAP).set(path('/a.ic'), 'sha-a');
+    const { project, assets } = client({}, ydoc);
+    await settle();
+    project.apply({ kind: 'update', path: path('/a.ic'), content: new Uint8Array([9]) });
+    expect(assets.get(path('/a.ic'))).toEqual(new Uint8Array([9]));
+  });
+
   it('does not share Typst files, and seeds the local other files', () => {
     const { assets } = client({ '/a.typ': 'a', '/data.csv': 'x,y' });
     expect([...assets.keys()]).toEqual(['/data.csv']);

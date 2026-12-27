@@ -9,8 +9,9 @@ import { ASSETS_MAP } from '../room-protocol';
  * Shares the project's other files (images, data) in a GitLab-backed room
  * through the Y.Doc map `assets`: path → blob sha (a file of the repository,
  * whose bytes `load` fetches from the server) or `Uint8Array` (uploaded, not
- * committed yet). Files created, renamed or deleted on either side reach the
- * other one; a delete and an add of the same value in one change is a rename.
+ * committed yet). Files created, changed, renamed or deleted on either side
+ * reach the other one, a changed file as a whole: the last change wins. A
+ * delete and an add of the same value in one change is a rename.
  *
  * When the server has committed an upload it replaces the bytes by their
  * sha: that is no change of content, so nothing is loaded again. Only the
@@ -56,12 +57,12 @@ export class SharedAssets {
     }, this);
   }
 
-  /** A local create / rename / delete of another file, into the map. */
+  /** A local change of another file, into the map. */
   private push(change: FileChange): void {
-    if (change.kind === 'update' || ProjectPath.isTypst(change.path)) return;
+    if (ProjectPath.isTypst(change.path)) return;
     if (!this.shares(change.path) || (change.kind === 'rename' && !this.shares(change.from))) return;
     this.ydoc.transact(() => {
-      if (change.kind === 'create') this.assets.set(change.path, FileContent.bytes(change.content));
+      if (change.kind === 'create' || change.kind === 'update') this.assets.set(change.path, FileContent.bytes(change.content));
       if (change.kind === 'delete') this.assets.delete(change.path);
       if (change.kind === 'rename') {
         const value = this.assets.get(change.from);
@@ -110,8 +111,8 @@ export class SharedAssets {
   }
 
   private put(path: ProjectPath, content: Uint8Array): void {
-    if (this.project.has(path)) this.apply({ kind: 'delete', path });
-    this.apply({ kind: 'create', path, content });
+    // an update, so that an editor showing the file stays open
+    this.apply({ kind: this.project.has(path) ? 'update' : 'create', path, content });
   }
 
   private apply(change: FileChange): boolean {
