@@ -12,7 +12,8 @@ import type { CellStyle, Color } from '@ironcalc/wasm';
  *   data: `values.Sheet1.at(1).at(0)` is A2.
  * - `sheets`: the same cells as a `table`, with the spreadsheet's column
  *   widths, row heights (when not the default), alignment, fills, fonts
- *   (bold, italic, underline, strike, colour, relative size) and borders;
+ *   (bold, italic, underline, strike, colour, relative size), borders and
+ *   merged cells;
  *   hidden columns and rows are left out. The grid lines are Typst's table
  *   stroke (`#set table(stroke: …)` changes them).
  * - `names`: what a name refers to, as a document shows it: a cell's
@@ -66,6 +67,7 @@ export interface SheetSource {
   getColumnWidth(sheet: number, column: number): number;
   getRowHeight(sheet: number, row: number): number;
   resolveColor(color: Color): string;
+  getMergedCells(sheet: number): Merged[];
   getDefinedNameList(): { name: string; scope?: number; formula: string }[];
 }
 
@@ -93,7 +95,12 @@ function usedSize(model: SheetSource, sheet: number): Size {
     rows = row;
     columns = Math.max(columns, ...used);
   }
-  return { rows, columns };
+  // a title merged over more columns than have data
+  const merged = model.getMergedCells(sheet).filter((cells) => cells.row <= rows && cells.column <= columns && cells.width <= MAX_MERGED && cells.height <= MAX_MERGED);
+  return {
+    rows: Math.max(rows, ...merged.map(({ row, height }) => row + height - 1)),
+    columns: Math.max(columns, ...merged.map(({ column, width }) => column + width - 1)),
+  };
 }
 
 interface Size {
@@ -104,6 +111,8 @@ interface Size {
 /** Rows looked at per sheet at most, and how many empty ones in a row end the search. */
 const MAX_ROWS = 10_000;
 const EMPTY_ROWS_TO_STOP = 1_000;
+/** Cells merged over more (whole columns or rows) end with the data. */
+const MAX_MERGED = 100;
 
 /** A Typst string literal. */
 function str(value: string): string {
@@ -217,9 +226,44 @@ function table(model: SheetSource, { sheet, rows, columns }: Area): string {
     lines.push(`rows: ${array(heights.map((height) => (height === DEFAULT_ROW_HEIGHT ? 'auto' : pt(height))))},`);
   }
   lines.push('align: left + bottom,');
-  for (const row of shownRows) for (const column of shownColumns) lines.push(`${cell(model, sheet, row, column)},`);
+  const spans = mergedSpans(model.getMergedCells(sheet), shownRows, shownColumns);
+  for (const row of shownRows) {
+    for (const column of shownColumns) {
+      const span = spans.get(placeKey(row, column));
+      if (span !== 'covered') lines.push(`${cell(model, sheet, span ?? { row, column, width: 1, height: 1, rows: 1, columns: 1 })},`);
+    }
+  }
   return `table(\n${lines.map((line) => `    ${line}`).join('\n')}\n  )`;
 }
+
+/** Cells shown as one, as IronCalc has them: what is in it and most of its style are the first one's. */
+interface Merged {
+  row: number;
+  column: number;
+  width: number;
+  height: number;
+}
+
+/** A cell of the table, over `rows` × `columns` of it: fewer than are merged, where some are hidden or not in the table. */
+interface Span extends Merged {
+  rows: number;
+  columns: number;
+}
+
+/** What the merged cells are in a table of `rows` × `columns`, by `placeKey`: a span at its first cell there, the others covered. */
+function mergedSpans(merged: Merged[], rows: number[], columns: number[]): Map<string, Span | 'covered'> {
+  const spans = new Map<string, Span | 'covered'>();
+  for (const cells of merged) {
+    const inRows = rows.filter((row) => row >= cells.row && row < cells.row + cells.height);
+    const inColumns = columns.filter((column) => column >= cells.column && column < cells.column + cells.width);
+    if (inRows.length === 0 || inColumns.length === 0) continue;
+    for (const row of inRows) for (const column of inColumns) spans.set(placeKey(row, column), 'covered');
+    spans.set(placeKey(inRows[0], inColumns[0]), { ...cells, rows: inRows.length, columns: inColumns.length });
+  }
+  return spans;
+}
+
+const placeKey = (row: number, column: number) => `${row}:${column}`;
 
 function pt(px: number): string {
   return `${round(px * PT_PER_PX)}pt`;
@@ -234,14 +278,17 @@ const PT_PER_PX = 0.75;
 /** IronCalc's default row height (px) and font size: rows of that height stay `auto`, sizes are relative to it. */
 const DEFAULT_ROW_HEIGHT = 25;
 
-function cell(model: SheetSource, sheet: number, row: number, column: number): string {
+function cell(model: SheetSource, sheet: number, span: Span): string {
+  const { row, column, rows, columns } = span;
   const { style } = model.getCellStyle(sheet, row, column);
   const options: string[] = [];
+  if (columns > 1) options.push(`colspan: ${columns}`);
+  if (rows > 1) options.push(`rowspan: ${rows}`);
   const align = alignment(style, model.getCellType(sheet, row, column));
   if (align !== 'left + bottom') options.push(`align: ${align}`);
   const fill = color(model, style.fill.color);
   if (fill) options.push(`fill: ${fill}`);
-  const stroke = borders(model, style);
+  const stroke = borders(model, bordersAround(model, sheet, span));
   if (stroke) options.push(`stroke: ${stroke}`);
   const body = text(model, style, str(model.getFormattedCellValue(sheet, row, column)));
   return options.length === 0 ? body : `table.cell(${[...options, body].join(', ')})`;
@@ -270,8 +317,27 @@ function color(model: SheetSource, value: Color): string | null {
   return /^#[0-9a-f]{6}$/i.test(hex) ? `rgb("${hex.toLowerCase()}")` : null;
 }
 
-/** The cell's borders as a Typst stroke dictionary (empty: none). */
-function borders(model: SheetSource, { border }: CellStyle): string {
+/**
+ * The borders around a cell, or around merged ones: each of those has its own part. A side has one if both its ends do;
+ * else it is the neighbour's (a merged cell below a narrower one with a border).
+ */
+function bordersAround(model: SheetSource, sheet: number, { row, column, width, height }: Merged): Borders {
+  const at = (r: number, c: number) => model.getCellStyle(sheet, r, c).style.border;
+  const first = at(row, column);
+  if (width === 1 && height === 1) return first;
+  const [topRight, bottomLeft, last] = [at(row, column + width - 1), at(row + height - 1, column), at(row + height - 1, column + width - 1)];
+  return {
+    left: bottomLeft.left && first.left,
+    right: last.right && topRight.right,
+    top: topRight.top && first.top,
+    bottom: last.bottom && bottomLeft.bottom,
+  };
+}
+
+type Borders = Pick<CellStyle['border'], 'left' | 'right' | 'top' | 'bottom'>;
+
+/** Borders as a Typst stroke dictionary (empty: none). */
+function borders(model: SheetSource, border: Borders): string {
   const sides = (['left', 'right', 'top', 'bottom'] as const).flatMap((side) => {
     const item = border[side];
     if (!item) return [];

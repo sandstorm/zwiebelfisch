@@ -9,11 +9,11 @@ An `.ic` file is *a spreadsheet you edit in #link("https://www.ironcalc.com")[Ir
 
 - Insert → Insert spreadsheet (or `/spreadsheet`): creates one with a starter table, inserts it as a figure and opens it.
 - File panel → New → "New spreadsheet…" creates one without inserting it.
-- Merged cells and `.xlsx` files are *not supported* right now.
+- `.xlsx` files are *not supported* right now.
 
 Every edit writes `<name>.ic.gen.typ`, which you import in your Typst code. *Don't edit it.* It contains:
 
-- `sheets`: each sheet as a `table` that looks like the spreadsheet (including column widths, fills, fonts, borders).
+- `sheets`: each sheet as a `table` that looks like the spreadsheet (including column widths, fills, fonts, borders, merged cells).
 - `names` each named range as a `table` that looks like the spreadsheet
 - `values`: the displayed cells as strings.
 - `name-values`: the displayed cells of the named ranges as strings.

@@ -116,6 +116,70 @@ describe('spreadsheetTypst', () => {
     expect(source).toContain('    underline(strike("note")),\n');
   });
 
+  describe('merged cells', () => {
+    /** A title over A1:C1, a label over A2:A3, and cells beside it. */
+    function report(): Model {
+      const model = workbook({ A1: 'Title', A2: 'Label', B2: 'b2', C2: 'c2', B3: 'b3', C3: 'c3' });
+      model.mergeCells({ sheet: 0, row: 1, column: 1, width: 3, height: 1 });
+      model.mergeCells({ sheet: 0, row: 2, column: 1, width: 1, height: 2 });
+      return model;
+    }
+
+    it('are one cell of the table, over their columns and rows; the values keep the empty ones', () => {
+      const source = spreadsheetTypst(report(), 'budget.ic');
+      expect(source).toContain(
+        [
+          '    align: left + bottom,',
+          '    table.cell(colspan: 3, "Title"),',
+          '    table.cell(rowspan: 2, "Label"),',
+          '    "b2",',
+          '    "c2",',
+          '    "b3",',
+          '    "c3",',
+          '  ),',
+        ].join('\n'),
+      );
+      expect(source).toContain('    ("Title", "", ""),\n    ("Label", "b2", "c2"),\n    ("", "b3", "c3"),');
+    });
+
+    it('reach as far as they are merged, also beyond the other cells', () => {
+      const model = workbook({ A1: 'Title', A2: 'a' });
+      model.mergeCells({ sheet: 0, row: 1, column: 1, width: 3, height: 1 });
+      const source = spreadsheetTypst(model, 'budget.ic');
+      expect(source).toContain('columns: (67.5pt, 67.5pt, 67.5pt),');
+      expect(source).toContain('table.cell(colspan: 3, "Title")');
+    });
+
+    it('have the borders around them, whichever cell has them', () => {
+      const model = report();
+      const thin = { style: 'thin' as never, color: '#000000' };
+      model.setAreaWithBorder({ sheet: 0, row: 1, column: 1, width: 3, height: 1 }, { item: thin, type: 'Outer' as never });
+      const line = '0.75pt + rgb("#000000")';
+      expect(spreadsheetTypst(model, 'budget.ic')).toContain(`table.cell(colspan: 3, stroke: (left: ${line}, right: ${line}, top: ${line}, bottom: ${line}), "Title")`);
+    });
+
+    it('do not take over the border of a narrower neighbour', () => {
+      const model = report();
+      const thin = { style: 'thin' as never, color: '#000000' };
+      model.setAreaWithBorder({ sheet: 0, row: 2, column: 2, width: 1, height: 1 }, { item: thin, type: 'Outer' as never });
+      expect(spreadsheetTypst(model, 'budget.ic')).toContain('    table.cell(colspan: 3, "Title"),\n');
+    });
+
+    it('count only the columns and rows shown: with some hidden, even the first', () => {
+      const model = workbook({ A1: 'Title', A2: 'Label', B2: 'b2', C2: 'c2' });
+      // hidden first: IronCalc 0.9.1 throws where the first of merged columns is hidden (and hides it)
+      model.setColumnsHidden(0, 1, 1, true);
+      model.mergeCells({ sheet: 0, row: 1, column: 1, width: 3, height: 1 });
+      expect(spreadsheetTypst(model, 'budget.ic')).toContain('    table.cell(colspan: 2, "Title"),\n    "b2",\n    "c2",\n  ),');
+    });
+
+    it('are cut off at the edge of a named range', () => {
+      const model = report();
+      model.newDefinedName('Right', undefined, 'Sheet1!$B$1:$C$2');
+      expect(spreadsheetTypst(model, 'budget.ic')).toContain('  "Right": table(\n    columns: (67.5pt, 67.5pt),\n    align: left + bottom,\n    table.cell(colspan: 2, "Title"),\n    "b2",\n    "c2",\n  ),');
+    });
+  });
+
   it('escapes text for Typst strings', () => {
     const source = spreadsheetTypst(workbook({ A1: 'say "hi" \\ #x $y$ [z]' }), 'budget.ic');
     expect(source).toContain('"say \\"hi\\" \\\\ #x $y$ [z]"');
@@ -206,7 +270,8 @@ describe('spreadsheetTypst', () => {
     for (const name of ['LibertinusSerif-Regular.otf', 'LibertinusSerif-Bold.otf']) {
       engine.addFont(readFileSync(new URL(name, fontDir)));
     }
-    const model = workbook({ A1: 'Rent', B1: '=600*2', A2: 'say "hi" \\', B2: 'TRUE' });
+    const model = workbook({ A1: 'Rent', B1: '=600*2', A2: 'say "hi" \\', B2: 'TRUE', A3: 'merged', C3: 'x', C4: 'y' });
+    model.mergeCells({ sheet: 0, row: 3, column: 1, width: 2, height: 2 });
     model.newSheet();
     model.renameSheet(1, 'My "Sheet"');
     style(model, 'A1', 'fill.color', '#FFFF00');
