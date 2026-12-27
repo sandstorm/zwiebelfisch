@@ -71,7 +71,7 @@ export const ASSETS_MAP = 'assets';
 
 /**
  * The Y.Doc map of the spreadsheets being edited, written by clients: path → Y.Map of `start` (the file the edits
- * start from), `diffs` (Y.Array of IronCalc's diffs since, in the order they count), `format` (IronCalc's version) and
+ * start from), `diffs` (Y.Array of the edits since, in the order they count: SharedEdit in own-edits.ts), `format` (IronCalc's version) and
  * `saved` (how many diffs the file has, and its hash). See SharedSpreadsheets.
  */
 export const SPREADSHEETS_MAP = 'spreadsheets';

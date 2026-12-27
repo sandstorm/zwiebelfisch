@@ -104,7 +104,7 @@ class Workbook implements MountedWorkbook {
     this.checking = setTimeout(() => {
       if (this.shared.push()) this.saveSoon();
       // what waited for the end of an edit
-      if (this.shared.isOutOfOrder) this.takeOthers();
+      if (this.shared.needsNewModel) this.takeOthers();
       this.select();
       this.selections.draw();
     });
@@ -114,7 +114,7 @@ class Workbook implements MountedWorkbook {
   private takeOthers(): void {
     const isEditing = isCellEdited(this.container);
     this.shared.push();
-    if (isEditing && this.shared.isOutOfOrder) return;
+    if (isEditing && this.shared.needsNewModel) return;
     const hadFocus = this.container.contains(this.container.ownerDocument.activeElement);
     const isNew = this.shared.pull();
     if (isNew) this.generation++;
@@ -148,8 +148,8 @@ class Workbook implements MountedWorkbook {
   }
 
   private save(): void {
-    // out of order: others' edits wait for the end of a cell's edit, and the file would lack them
-    if (!this.edits.isWriter || this.shared.isOutOfOrder) return;
+    // needs a new model: others' edits wait for the end of a cell's edit, and the file would lack them
+    if (!this.edits.isWriter || this.shared.needsNewModel) return;
     const { model } = this.shared;
     const bytes = model.toBytes();
     this.edits.saving(bytes);

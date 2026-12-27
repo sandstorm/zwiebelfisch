@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from '../../../core/event-emitter/event-emitter';
 
-const ironCalc = vi.hoisted(() => ({ init: vi.fn<() => Promise<void>>(), model: { flushSendQueue: () => new Uint8Array([0]), toBytes: () => new Uint8Array([2]), getWorksheetsProperties: () => [{ sheet_id: 1 }], getSelectedSheet: () => 0, getSelectedView: () => ({ range: [1, 1, 1, 1] }), setSelectedSheet() {}, setSelectedCell() {}, setSelectedRange() {}, setTopLeftVisibleCell() {}, applyExternalDiffs() {}, pauseEvaluation() {}, resumeEvaluation() {}, evaluate() {}, free() {} } }));
+const ironCalc = vi.hoisted(() => ({ init: vi.fn<() => Promise<void>>(), model: { flushSendQueue: () => new Uint8Array([0]), toBytes: () => new Uint8Array([2]), canUndo: () => false, canRedo: () => false, getWorksheetsProperties: () => [{ sheet_id: 1 }], getSelectedSheet: () => 0, getSelectedView: () => ({ range: [1, 1, 1, 1] }), setSelectedSheet() {}, setSelectedCell() {}, setSelectedRange() {}, setTopLeftVisibleCell() {}, applyExternalDiffs() {}, pauseEvaluation() {}, resumeEvaluation() {}, evaluate() {}, free() {} } }));
 
 vi.mock('@ironcalc/workbook', () => ({
   init: ironCalc.init,

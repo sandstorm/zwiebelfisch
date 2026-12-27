@@ -1,19 +1,23 @@
 // A spreadsheet's IronCalc model, edited together with others. See mountWorkbook in workbook.ts.
 import type { Model } from '@ironcalc/workbook';
 import type { SharedEdits } from '../spreadsheets-api';
+import { diffsOf, movesCells, OwnEdits, type SharedEdit } from './own-edits';
 
 /**
  * Keeps `model` as the others have it. An edit made here is in the model at once and then goes to the others
  * (`push`); theirs are applied as they come (`pull`). All apply the same edits to the same file, but two edits made at
  * the same time come in different orders, and the order counts (the same cell, a cell and an inserted row). So where
  * an edit came in before one that is applied already, the model is built anew from the file and all edits in order.
+ * So it is, too, when someone else moved cells and there is something to undo here (see SharedEdit): the new model has
+ * nothing to undo.
  */
 export class SharedModel {
   /** The current model: another one after a `pull` that says so. */
   model: Model;
+  private own!: OwnEdits;
   private start: Uint8Array;
-  /** The diffs that are in the model, in the order they were applied. */
-  private applied: Uint8Array[] = [];
+  /** The edits that are in the model, in the order they were applied. */
+  private applied: SharedEdit[] = [];
   /** IronCalc crashed on an edit made here: `model` cannot be used any more, not even be read. */
   private hasCrashed = false;
 
@@ -32,16 +36,16 @@ export class SharedModel {
 
   /** Sends what was edited here since the last call; whether there was anything. */
   push(): boolean {
-    const diffs = this.hasCrashed ? null : this.takeOwn();
-    if (!diffs) return false;
-    this.applied.push(diffs);
-    this.shared.append(diffs);
+    const edit = this.hasCrashed ? null : this.takeOwn();
+    if (!edit) return false;
+    this.applied.push(edit);
+    this.shared.append(edit);
     return true;
   }
 
-  private takeOwn(): Uint8Array | null {
+  private takeOwn(): SharedEdit | null {
     try {
-      return takeDiffs(this.model);
+      return this.own.take();
     } catch (error) {
       console.error('spreadsheet: IronCalc crashed on an edit, which is lost:', error);
       this.hasCrashed = true;
@@ -50,16 +54,25 @@ export class SharedModel {
   }
 
   /** Whether `pull` would build the model anew. */
-  get isOutOfOrder(): boolean {
+  get needsNewModel(): boolean {
+    return this.hasCrashed || this.isOutOfOrder || this.wouldUndoWrongly;
+  }
+
+  private get isOutOfOrder(): boolean {
     const { diffs, start } = this.shared;
-    return this.hasCrashed || !isSame(start, this.start) || this.applied.some((diff, i) => !diffs[i] || !isSame(diff, diffs[i]));
+    return !isSame(start, this.start) || this.applied.some((edit, i) => !diffs[i] || !isSame(edit, diffs[i]));
+  }
+
+  private get wouldUndoWrongly(): boolean {
+    const added = this.shared.diffs.slice(this.applied.length);
+    return added.some(movesCells) && (this.model.canUndo() || this.model.canRedo());
   }
 
   /** Takes the others' edits; true: `model` is a new one, with the old one's sheet, selection and scroll position. */
   pull(): boolean {
     this.push();
     const view = this.hasCrashed ? null : viewOf(this.model);
-    const isKept = !this.isOutOfOrder && this.applyAdded();
+    const isKept = !this.needsNewModel && this.applyAdded();
     if (!isKept) {
       this.start = this.shared.start;
       this.model = this.build();
@@ -72,7 +85,7 @@ export class SharedModel {
   private applyAdded(): boolean {
     const added = this.shared.diffs.slice(this.applied.length);
     this.applied.push(...added);
-    return added.every((diffs) => apply(this.model, diffs));
+    return added.every((edit) => apply(this.model, edit));
   }
 
   /**
@@ -83,11 +96,13 @@ export class SharedModel {
     this.applied = [...this.shared.diffs];
     this.hasCrashed = false;
     const model = this.open(this.start);
+    this.own = new OwnEdits(model);
     if (applyAll(model, this.applied)) return model;
     const crashing = new Set<number>();
     for (;;) {
       const next = this.open(this.start);
-      const crashed = this.applied.findIndex((diffs, i) => !crashing.has(i) && !apply(next, diffs));
+      this.own = new OwnEdits(next);
+      const crashed = this.applied.findIndex((edit, i) => !crashing.has(i) && !apply(next, edit));
       if (crashed < 0) {
         next.flushSendQueue();
         return next;
@@ -98,9 +113,9 @@ export class SharedModel {
 }
 
 /** Applies all edits, calculating only once; false: IronCalc crashed on one or on the calculation. */
-function applyAll(model: Model, edits: readonly Uint8Array[]): boolean {
+function applyAll(model: Model, edits: readonly SharedEdit[]): boolean {
   model.pauseEvaluation();
-  if (!edits.every((diffs) => apply(model, diffs))) return false;
+  if (!edits.every((edit) => apply(model, edit))) return false;
   try {
     model.resumeEvaluation();
     model.evaluate();
@@ -113,24 +128,15 @@ function applyAll(model: Model, edits: readonly Uint8Array[]): boolean {
 }
 
 /** Applies someone's edit; false: IronCalc crashed on it, and `model` cannot be used any more. */
-function apply(model: Model, diffs: Uint8Array): boolean {
+function apply(model: Model, edit: SharedEdit): boolean {
   try {
-    model.applyExternalDiffs(diffs);
+    model.applyExternalDiffs(diffsOf(edit));
   } catch (error) {
     // else an edit of, say, a sheet someone deleted at the same time: it fails for everyone alike
     console.warn('spreadsheet: an edit could not be applied:', error);
     return !(error instanceof WebAssembly.RuntimeError);
   }
   return true;
-}
-
-/**
- * What was edited in `model` since the last call, as IronCalc's diffs (the UI changes the model directly, and every
- * change queues one); null: nothing. An empty queue is one byte: the number of its diffs.
- */
-export function takeDiffs(model: Model): Uint8Array | null {
-  const diffs = model.flushSendQueue();
-  return diffs.length > 1 ? diffs : null;
 }
 
 /** The id of the sheet `model` shows (its index changes as others move and delete sheets); -1: of none, after an undo removed it. */

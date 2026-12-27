@@ -70,7 +70,7 @@ function randomNumbers(seed: number): (n: number) => number {
 /**
  * One edit of any kind the UI has; one that is not possible (deleting the last sheet) is none. Without filling: in
  * IronCalc 0.9.1 who fills sees another number format than those who apply the diff, if the formula's cells have one.
- * Without undo, which works on the places as they were (`undoAtRandom`).
+ * Without undo: it is right only if no others' edits are on the way.
  */
 function editAtRandom(model: Model, random: (n: number) => number): void {
   const sheet = random(model.getWorksheetsProperties().length);
@@ -103,13 +103,6 @@ function editAtRandom(model: Model, random: (n: number) => number): void {
     () => model.newDefinedName(`name${random(5)}`, null, `Sheet1!$A$${row}`),
   ];
   attempt(edits[random(edits.length)]);
-}
-
-/** Undoes an edit just made, and maybe redoes it: IronCalc undoes at the same place, also if others moved the cells since. */
-function undoAtRandom(model: Model, random: (n: number) => number): void {
-  editAtRandom(model, random);
-  attempt(() => model.undo());
-  if (random(2) === 0) attempt(() => model.redo());
 }
 
 /** Runs an edit that may be impossible: the UI shows the message then, or does not offer it. */
@@ -178,14 +171,14 @@ describe('SharedModel', () => {
       const { shared, ydoc } = users[random(users.length)];
       if (random(5) === 0) {
         sync(...users);
-        undoAtRandom(shared.model, random);
+        attempt(() => (random(3) > 0 ? shared.model.undo() : shared.model.redo()));
         sync(...users);
       }
       editAtRandom(shared.model, random);
       // each on its own, as the UI does: of several sent together, the others lose those after one that fails
       shared.push();
       // as the UI does, here after a crash
-      if (shared.isOutOfOrder) shared.pull();
+      if (shared.needsNewModel) shared.pull();
       // now and then one gets what another one has, or all have everything
       const other = users[random(users.length)];
       if (random(3) === 0 && other.ydoc !== ydoc) {
@@ -196,6 +189,28 @@ describe('SharedModel', () => {
       sync(...users);
       expectSame(users, `step ${step}`);
     }
+  });
+
+  it("undoes no other cell than one's own: not at all once someone else moved cells, but after they typed", () => {
+    const [a, b] = [user(), user()];
+    a.type(3, '30');
+    sync(a, b);
+    b.type(2, '20');
+    sync(a, b);
+    expect(a.shared.model.canUndo()).toBe(true);
+    b.shared.model.insertRows(0, 1, 1);
+    sync(a, b);
+    expect(a.shared.model.canUndo()).toBe(false);
+    a.shared.model.undo();
+    sync(a, b);
+    expect([a.column(), b.column()]).toEqual([' 1 20 30  51', ' 1 20 30  51']);
+
+    // undoing that moves the cells back: for the other one, too
+    a.type(2, '10');
+    sync(a, b);
+    b.shared.model.undo();
+    sync(a, b);
+    expect(a.shared.model.canUndo()).toBe(false);
   });
 
   it('has the same formulas for all after an undo that brings back a deleted row', () => {
@@ -244,7 +259,7 @@ describe('SharedModel', () => {
     const [bad] = a.edits.diffs;
     const apply = Model.prototype.applyExternalDiffs;
     const crashing = vi.spyOn(Model.prototype, 'applyExternalDiffs').mockImplementation(function (this: Model, diffs) {
-      return diffs.every((byte, i) => byte === bad[i]) ? crash() : apply.call(this, diffs);
+      return diffs.every((byte, i) => byte === bad[i + 1]) ? crash() : apply.call(this, diffs);
     });
     a.type(2, '20');
     sync(a, b);
@@ -255,7 +270,7 @@ describe('SharedModel', () => {
     c.type(1, '10');
     c.shared.model.flushSendQueue = crash;
     c.shared.push();
-    expect(c.shared.isOutOfOrder).toBe(true);
+    expect(c.shared.needsNewModel).toBe(true);
     c.shared.pull();
     c.type(2, '0');
     expect(c.column()).toBe('10 0 3  13');
@@ -273,6 +288,6 @@ describe('SharedModel', () => {
     const many = user(Array.from({ length: 2001 }, () => a.edits.diffs[0]));
     expect(many.edits.diffs).toEqual([]);
     many.type(2, '0');
-    expect([many.column(), many.shared.isOutOfOrder]).toEqual(['10 0 3  13', false]);
+    expect([many.column(), many.shared.needsNewModel]).toEqual(['10 0 3  13', false]);
   });
 });
