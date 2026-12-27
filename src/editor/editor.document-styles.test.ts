@@ -137,7 +137,7 @@ describe('document styles in the Visual editor', () => {
     expect(block('New').style.fontSize).toBe('2.5em');
   });
 
-  it('draws the ground of a styled block on the block, and the fills and lines of a table on its cells', async () => {
+  it('draws the ground of a styled block on the block, and the fills, lines and widths of a table on its cells', async () => {
     const { compile, root, editor } = setup({}, GROUNDS);
     await compile();
     const note = root.querySelector<HTMLElement>('.zwf-styles__block')!;
@@ -145,6 +145,7 @@ describe('document styles in the Visual editor', () => {
     expect(note.querySelector('p')!.getAttribute('style')).not.toContain('padding');
     const cells = [...root.querySelectorAll<HTMLElement>('td, th')];
     expect(cells.map((cell) => cell.style.getPropertyValue('--zwf-document-styles-ground') !== '')).toEqual([true, true, false, false]);
+    expect(cells.every((cell) => parseFloat(cell.style.getPropertyValue('--zwf-visual-column-width')) > 1)).toBe(true);
     expect(editor.files['/main.typ']).toBe(GROUNDS);
   });
 

@@ -1,8 +1,11 @@
 /* The tables extension's styles: tables in the Visual editor.
    See tables.ts, which registers it; colors from the widget's --zwf-* tokens. */
-.zwf-tables__table { border-collapse: collapse; margin: 0 0 0.7em; table-layout: fixed; }
+.zwf-tables__table { border-collapse: collapse; margin: 0 0 0.7em; table-layout: auto; }
 .zwf-tables__table td,
-.zwf-tables__table th { min-width: 3em; padding: 2px 8px; border: 1px solid var(--zwf-border); vertical-align: top; }
+.zwf-tables__table th {
+  box-sizing: border-box; width: var(--zwf-visual-column-width); min-width: min(3em, var(--zwf-visual-column-width, 3em));
+  padding: 2px 8px; border: 1px solid var(--zwf-border); vertical-align: top;
+}
 .zwf-tables__table td > :last-child,
 .zwf-tables__table th > :last-child { margin-bottom: 0; }
 .zwf-tables__table .selectedCell { background: var(--zwf-selected); }

@@ -40,17 +40,23 @@ export interface Cell {
 
 /**
  * The CSS of each cell of a table: its fill and lines. The nearest line beside a text is its cell's only if no other
- * cell's text comes first; a cell without text has the lines and, where all others agree, the fill of its row.
+ * cell's text comes first; a cell without text has the lines and, where all others agree, the fill of its row. A cell
+ * of one column says how wide that is, in em of the text, `size` pt big.
  */
-export function cellsCss(cells: readonly Cell[]): string[] {
+export function cellsCss(cells: readonly Cell[], size: number): string[] {
   const drawn = cells.filter((cell) => cell.ground);
   // nothing measured: the editor's own look
   if (drawn.length === 0) return cells.map(() => '');
+  const { left, right } = drawn[0].ground!.columns ?? { left: [], right: null };
+  const edges = [...left, right];
   return cells.map((cell) => {
+    const [from, to] = [edges[cell.left], edges[cell.right]];
+    const isMeasured = cell.right - cell.left === 1 && from != null && to != null;
+    const width = isMeasured ? `--zwf-visual-column-width:${Math.round(((to - from) / size) * 1000) / 1000}em;` : '';
     const lines = SIDES.map((side) => cellLine(cell, side, drawn));
     const fill = cell.ground ? visibleFill(cell.ground.area) : rowFill(cell, drawn);
     const borders = SIDES.map((side, i) => `border-${side}:${lineCss(lines[i]) ?? NO_LINE};`).join('');
-    return `${fill ? `${GROUND}:${groundColor(fill)};` : ''}${borders}`;
+    return `${fill ? `${GROUND}:${groundColor(fill)};` : ''}${borders}${width}`;
   });
 }
 

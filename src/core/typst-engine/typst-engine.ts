@@ -291,6 +291,16 @@ export interface TextGround {
   readonly area: Area | null;
   /** The lines nearest to it, whatever they belong to. */
   readonly lines: Sides<Line>;
+  /** The columns of the table it is in. */
+  readonly columns: TableColumns | null;
+}
+
+/** Where the columns of a table are, on the page it starts on: exact, also where it draws no lines. */
+export interface TableColumns {
+  /** The left edge of each; null for one that no cell starts in. */
+  readonly left: readonly (Pt | null)[];
+  /** The table's right edge; null where it cannot be told (a tiny table). */
+  readonly right: Pt | null;
 }
 
 export interface Bounds {

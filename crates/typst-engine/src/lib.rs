@@ -16,6 +16,7 @@
 mod ground;
 mod highlight;
 mod html;
+mod table_columns;
 mod text_style;
 mod world;
 
@@ -277,6 +278,13 @@ struct TextGroundJson<'a> {
     text: BoundsJson,
     area: Option<AreaJson<'a>>,
     lines: SidesJson<'a>,
+    columns: Option<ColumnsJson>,
+}
+
+#[derive(Serialize)]
+struct ColumnsJson {
+    left: Vec<Option<f64>>,
+    right: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -762,7 +770,13 @@ fn text_ground_json(ground: &ground::Ground) -> TextGroundJson<'_> {
             rounded: area.rounded,
         }),
         lines: sides_json(&ground.lines),
+        columns: ground.columns.as_ref().map(columns_json),
     }
+}
+
+fn columns_json(columns: &table_columns::Columns) -> ColumnsJson {
+    let count = columns.left.last_key_value().map_or(0, |(last, _)| last + 1);
+    ColumnsJson { left: (0..count).map(|column| columns.left.get(&column).copied()).collect(), right: columns.right }
 }
 
 fn bounds_json(b: ground::Bounds) -> BoundsJson {

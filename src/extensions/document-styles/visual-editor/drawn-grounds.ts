@@ -16,9 +16,10 @@ export interface TextOnGround {
 
 /**
  * Draws each area on the outermost node that holds all the texts on it and no other (the block of a style, a heading by
- * itself), and the fills and lines of tables on their cells. `texts`: those of `doc`, in its order.
+ * itself), and the fills, lines and column widths of tables on their cells. `texts`: those of `doc`, in its order; `size`:
+ * the font size (pt) of the text as a whole.
  */
-export function groundDecorations(doc: Node, texts: readonly TextOnGround[]): Decoration[] {
+export function groundDecorations(doc: Node, texts: readonly TextOnGround[], size: number): Decoration[] {
   const onArea = new Map<string, number>();
   for (const { ground } of texts) onArea.set(areaKey(ground), (onArea.get(areaKey(ground)) ?? 0) + 1);
   const decorations: Decoration[] = [];
@@ -27,7 +28,7 @@ export function groundDecorations(doc: Node, texts: readonly TextOnGround[]): De
   };
   doc.descendants((node, pos) => {
     if (node.type.spec.tableRole === 'table') {
-      drawTable(node, pos, within(texts, pos, node), add);
+      drawTable({ node, pos, size }, within(texts, pos, node), add);
       return false;
     }
     // an empty paragraph stands on nothing: it belongs to those around it
@@ -44,7 +45,7 @@ export function groundDecorations(doc: Node, texts: readonly TextOnGround[]): De
   return decorations;
 }
 
-function drawTable(table: Node, pos: number, texts: readonly TextOnGround[], add: (pos: number, node: Node, style: string) => void): void {
+function drawTable({ node: table, pos, size }: { node: Node; pos: number; size: number }, texts: readonly TextOnGround[], add: (pos: number, node: Node, style: string) => void): void {
   const map = TableMap.get(table);
   const cells: { pos: number; node: Node; cell: Cell }[] = [];
   for (const offset of new Set(map.map)) {
@@ -53,7 +54,7 @@ function drawTable(table: Node, pos: number, texts: readonly TextOnGround[], add
     const { left, top, right, bottom } = map.findCell(offset);
     cells.push({ pos: at, node, cell: { left, top, right, bottom, ground: within(texts, at, node).find(({ ground }) => ground)?.ground ?? null } });
   }
-  const css = cellsCss(cells.map(({ cell }) => cell));
+  const css = cellsCss(cells.map(({ cell }) => cell), size);
   cells.forEach((cell, i) => add(cell.pos, cell.node, css[i]));
 }
 

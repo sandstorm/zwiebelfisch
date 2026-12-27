@@ -8,7 +8,8 @@ import { DocumentFonts } from './window/document-fonts';
 
 /**
  * The Visual editor's text as the compiled document sets it: font, size, weight, color, line height and the space
- * between paragraphs, the grounds and frames of blocks, the fills and lines of tables, so a `#show heading: ..` or a template's font shows where one writes.
+ * between paragraphs, the grounds and frames of blocks, the fills, lines and column widths of tables, so a
+ * `#show heading: ..` or a template's font shows where one writes.
  *
  * It is measured on the compiled pages, not read from the `#set` and `#show` rules: whatever makes the text look so
  * (a template, a package) is in it. An approximation, as the browser breaks lines on its own; pages and columns

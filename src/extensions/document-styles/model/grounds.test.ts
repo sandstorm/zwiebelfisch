@@ -9,7 +9,7 @@ const NONE: Sides<Line> = { top: null, right: null, bottom: null, left: null };
 
 /** A text 10 x 10 in the cell at `column`, `row` of a grid of 20 x 20 cells. */
 function text(column: number, row: number, more: Partial<TextGround> = {}): TextGround {
-  return { page: PageIndex.of(0), text: bounds(column * 20 + 5, row * 20 + 5, column * 20 + 15, row * 20 + 15), area: null, lines: NONE, ...more };
+  return { page: PageIndex.of(0), text: bounds(column * 20 + 5, row * 20 + 5, column * 20 + 15, row * 20 + 15), area: null, lines: NONE, columns: null, ...more };
 }
 
 function cell(column: number, row: number, ground: TextGround | null): Cell {
@@ -37,24 +37,30 @@ describe('cellsCss', () => {
   it("gives a line to the cells beside it only, not to one further away", () => {
     // a line under the first of three rows
     const rows = [0, 1, 2].map((row) => cell(0, row, text(0, row, { lines: { ...NONE, [row === 0 ? 'bottom' : 'top']: line(20) } })));
-    const [first, second, third] = cellsCss(rows);
+    const [first, second, third] = cellsCss(rows, 10);
     expect(first).toMatch(/border-bottom:max.*#ff0000/);
     expect(second).toMatch(/border-top:max.*#ff0000/);
     expect(third).toContain('border-top:1px dotted');
   });
 
   it("does not take a line far below the table for the table's", () => {
-    expect(cellsCss([cell(0, 0, text(0, 0, { lines: { ...NONE, bottom: line(200) } }))])[0]).toContain('border-bottom:1px dotted');
+    expect(cellsCss([cell(0, 0, text(0, 0, { lines: { ...NONE, bottom: line(200) } }))], 10)[0]).toContain('border-bottom:1px dotted');
   });
 
   it("gives a cell without text the lines and the fill of its row", () => {
     const area = { bounds: bounds(0, 0, 20, 20), fill: '#001f3f', frame: NONE, rounded: false };
-    const [, empty] = cellsCss([cell(0, 0, text(0, 0, { area, lines: { ...NONE, bottom: line(20) } })), cell(1, 0, null)]);
+    const [, empty] = cellsCss([cell(0, 0, text(0, 0, { area, lines: { ...NONE, bottom: line(20) } })), cell(1, 0, null)], 10);
     expect(empty).toContain('--zwf-document-styles-ground:light-dark(#001f3f,');
     expect(empty).toMatch(/border-bottom:max/);
   });
 
+  it('says how wide the column of a cell is, where it is known and the cell is in one only', () => {
+    const columns = { left: [Pt.of(0), Pt.of(20), null], right: Pt.of(80) };
+    const css = cellsCss([cell(0, 0, text(0, 0, { columns })), cell(1, 0, null), cell(2, 0, null), { ...cell(0, 1, null), right: 2 }], 10);
+    expect(css.map((style) => /column-width:([^;]*)/.exec(style)?.[1])).toEqual(['2em', undefined, undefined, undefined]);
+  });
+
   it('leaves a table alone of which nothing is drawn', () => {
-    expect(cellsCss([cell(0, 0, null)])).toEqual(['']);
+    expect(cellsCss([cell(0, 0, null)], 10)).toEqual(['']);
   });
 });

@@ -17,6 +17,8 @@ export interface TextBlock {
 export interface Looks {
   /** Of the whole text: the look most of it has, in its real size times `--zwf-visual-zoom`. */
   readonly root: string;
+  /** The font size of `root` in the document, in pt. */
+  readonly size: number;
   /** Of each block. */
   readonly blocks: readonly string[];
   /** Below the area each block stands on, where the next one stands on another: the space (pt) to it, else null. */
@@ -52,7 +54,7 @@ export function documentLooks(blocks: readonly TextBlock[], measured: readonly (
   blocks.forEach(({ kind }, i) => {
     if (css[i]) kinds.set(kind, css[i]);
   });
-  return { root: `${fontCss(body)}font-size:calc(${body.size}pt * var(--zwf-visual-zoom, 1));line-height:${round(leading(body))};`, blocks: css, below: gaps.map((gap, i) => (leaves[i] ? gap : null)), kinds };
+  return { size: body.size, root: `${fontCss(body)}font-size:calc(${body.size}pt * var(--zwf-visual-zoom, 1));line-height:${round(leading(body))};--zwf-visual-text-size:${body.size};`, blocks: css, below: gaps.map((gap, i) => (leaves[i] ? gap : null)), kinds };
 }
 
 /** The name the browser knows `family` by: its own, so that the page's fonts and the document's never mix. */

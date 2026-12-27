@@ -260,6 +260,34 @@ describe('TypstEngine', () => {
       });
     });
 
+    describe("a table's columns", () => {
+      const widthsOf = (source: string, text = 'Text') => {
+        stylesOf(`#set page(width: 300pt, margin: 50pt)\n${source}`);
+        const from = `#set page(width: 300pt, margin: 50pt)\n${source}`.lastIndexOf(text);
+        const { left, right } = engine.textGrounds('/main.typ', [SourceRange.of({ from, to: from + text.length })])[0]!.columns!;
+        const edges = [...left, right];
+        return left.map((edge, i) => (edge === null || edges[i + 1] === null ? null : Math.round(edges[i + 1]! - edge)));
+      };
+
+      it('tells them exactly, whatever the alignment, the lines and the rules around the table', () => {
+        expect(widthsOf('#table(columns: (40pt, 1fr, 3fr), [a], [b], [Text])')).toEqual([40, 40, 120]);
+        expect(widthsOf('#table(columns: (40pt, 1fr, 3fr), stroke: none, align: right, [a], [], [b], [c], [Text], [d])')).toEqual([40, 40, 120]);
+        expect(widthsOf('#show table: it => block(inset: 20pt, fill: aqua, it)\n#table(columns: (40pt, 1fr), stroke: none, [a], [b], [c], [Text])')).toEqual([40, 120]);
+        expect(widthsOf('#table(columns: (40pt, 1fr), [a], rect(width: 10pt), [Text], [*b* _c_ d *e*])')).toEqual([40, 160]);
+      });
+
+      it('leaves out a column no cell starts in, and keeps a table in a cell apart', () => {
+        expect(widthsOf('#table(columns: (40pt, 1fr, 40pt), table.cell(colspan: 2)[a], [Text])')).toEqual([null, null, 40]);
+        expect(widthsOf('#table(columns: (40pt, 1fr), [a], table(columns: (30pt, 20pt), [b], [c]), [Text], [d])')).toEqual([40, 160]);
+        expect(widthsOf('#table(columns: (40pt, 1fr), [a], table(columns: (30pt, 20pt), [b], [Text]), [d], [e])')).toEqual([30, 20]);
+      });
+
+      it('knows none for text outside of a table', () => {
+        stylesOf('Text');
+        expect(engine.textGrounds('/main.typ', [SourceRange.of({ from: 0, to: 4 })])[0]!.columns).toBeNull();
+      });
+    });
+
     it('does not count copies of a heading in the outline and the page header', () => {
       const source = '#set page(header: context query(heading).map(it => it.body).join())\n#show outline: set text(size: 5pt)\n#outline()\n#pagebreak()\n= Title\n#pagebreak()\nend';
       expect(stylesOf(source, 'Title')[0]).toMatchObject({ weight: 700, first: { page: 1 } });

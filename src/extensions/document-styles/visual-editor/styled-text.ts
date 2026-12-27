@@ -93,7 +93,7 @@ class StyleUpdates {
       return;
     }
     const texts = blocks.map(({ pos }, i) => ({ pos, ground: grounds[i], size: styles[i]?.size ?? 10, below: looks.below[i] }));
-    this.#show({ looks, decorations: DecorationSet.create(doc, [...blocks.map((block, i) => decoration(block, looks.blocks[i])), ...groundDecorations(doc, texts)]) });
+    this.#show({ looks, decorations: DecorationSet.create(doc, [...blocks.map((block, i) => decoration(block, looks.blocks[i])), ...groundDecorations(doc, texts, looks.size)]) });
   }
 
   #show(styled: Styled | null): void {

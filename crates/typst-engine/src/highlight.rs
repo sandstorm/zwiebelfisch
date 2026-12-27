@@ -221,11 +221,12 @@ fn walk_text(frame: &Frame, ts: Transform, f: &mut impl FnMut(Transform, Point, 
     });
 }
 
-/// Calls `f` with every non-group item, its position and the transform of its frame.
+/// Calls `f` with every item, its position and the transform of its frame; with a group before the items in it.
 pub fn walk_items(frame: &Frame, ts: Transform, f: &mut impl FnMut(Transform, Point, &FrameItem)) {
     for (pos, item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
+                f(ts, *pos, item);
                 let inner = ts.pre_concat(Transform::translate(pos.x, pos.y)).pre_concat(group.transform);
                 walk_items(&group.frame, inner, f);
             }

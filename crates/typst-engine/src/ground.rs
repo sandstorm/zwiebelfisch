@@ -8,6 +8,7 @@ use typst::visualize::{FixedStroke, Geometry, Paint, Shape};
 use typst_layout::PagedDocument;
 
 use crate::highlight::{glyph_rects, walk_items, Rect};
+use crate::table_columns::{Columns, Tables};
 use crate::text_style::Copies;
 
 /// The surroundings of a range's text, on the first page it is drawn on.
@@ -20,6 +21,8 @@ pub struct Ground {
     pub area: Option<Area>,
     /// The lines nearest to it.
     pub lines: Sides<Line>,
+    /// The columns of the table it is in.
+    pub columns: Option<Columns>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,18 +68,28 @@ pub fn range_grounds(
 ) -> Vec<Option<Ground>> {
     let mut grounds: Vec<Option<Ground>> = vec![None; count];
     let mut copies = Copies::default();
+    let mut tables = Tables::default();
+    let mut table_of: Vec<Option<usize>> = vec![None; count];
     for (page, p) in document.pages().iter().enumerate() {
         let mut texts: Vec<Option<Bounds>> = vec![None; count];
         let mut drawn = Drawn::default();
         walk_items(&p.frame, Transform::identity(), &mut |ts, pos, item| match item {
-            FrameItem::Tag(tag) => copies.pass(tag),
+            FrameItem::Tag(tag) => {
+                copies.pass(tag);
+                tables.pass(tag, page, pos.transform(ts).x.to_pt());
+            }
             _ if !copies.is_empty() => {}
+            FrameItem::Group(group) => {
+                let corner = pos + group.frame.size().to_point();
+                tables.pass_frame(page, corner.transform(ts).x.to_pt());
+            }
             FrameItem::Text(text) => {
                 for ((span, offset), rect) in glyph_rects(ts, pos, text) {
                     if let Some(range) = range_of(span, offset)
                         && grounds[range].is_none()
                     {
                         let bounds = Bounds::of(rect);
+                        table_of[range] = tables.current();
                         texts[range] = Some(texts[range].map_or(bounds, |text| text.union(bounds)));
                     }
                 }
@@ -89,8 +102,13 @@ pub fn range_grounds(
         drawn.areas.retain(|area| area.bounds.width() < 0.9 * size.x.to_pt() || area.bounds.height() < 0.9 * size.y.to_pt());
         for (ground, text) in grounds.iter_mut().zip(texts) {
             if let Some(text) = text {
-                *ground = Some(Ground { page, text, area: drawn.area_around(text), lines: drawn.lines_around(text) });
+                *ground = Some(Ground { page, text, area: drawn.area_around(text), lines: drawn.lines_around(text), columns: None });
             }
+        }
+    }
+    for (ground, table) in grounds.iter_mut().zip(table_of) {
+        if let (Some(ground), Some(table)) = (ground, table) {
+            ground.columns = Some(tables.columns(table));
         }
     }
     grounds

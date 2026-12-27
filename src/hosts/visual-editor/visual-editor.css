@@ -1,7 +1,10 @@
 /* The Visual editor's text, raw boxes (code, or the picture a box renderer draws) and their titles, the text
    column, the toolbar with its menus and the floating bars, the suggestion lists. See VisualEditorHost in
    visual-editor-impl.ts, whose styleSheet the widget adds (after the vendored prosemirror.css).
-   --zwf-visual-zoom: how much bigger the text and its pictures are drawn (default 1); an extension's style sheet sets it. */
+   --zwf-visual-zoom: how much bigger the text and its pictures are drawn (default 1); an extension's style sheet sets it.
+   --zwf-visual-text-size: the size in the document (pt) that the text's font size stands for (default 11), so that
+   lengths of the document can be drawn: calc(1em * <pt> / var(--zwf-visual-text-size, 11)).
+   --zwf-visual-column-width: on a table's cell, how wide its column is in the document, if known. */
 .zwf-visual {
   flex: 1;
   padding: 24px 32px;

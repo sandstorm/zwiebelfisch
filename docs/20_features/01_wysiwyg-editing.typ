@@ -9,9 +9,9 @@ The Visual editor shows a Typst file as a word processor does: headings, paragra
 
 == Document styles and zoom
 
-The Visual editor shows text as your document sets it: the font, size, weight and color of headings and paragraphs, the line height and the space between them, the background and frame of blocks (a callout), the fills and lines of tables, also where a template or a `#show` rule makes them. It follows the preview: a changed rule shows once the document is compiled.
+The Visual editor shows text as your document sets it: the font, size, weight and color of headings and paragraphs, the line height and the space between them, the background and frame of blocks (a callout), the fills, lines and column widths of tables, also where a template or a `#show` rule makes them. It follows the preview: a changed rule shows once the document is compiled.
 
-- *Close to the PDF, not the same*: lines break where the editor's width says, and pages, columns and the widths of table columns are not shown. A dotted line in a table is only a hint: the document draws none there.
+- *Close to the PDF, not the same*: lines break where the editor's width says, and pages and columns of text are not shown. A dotted line in a table is only a hint: the document draws none there.
 - *Switch it off* with the page button in the toolbar, or "Document styles" in the View menu; then every document has the editor's own, plain look.
 - *Zoom* with − and + at the end of the toolbar; a click on the number between goes back to 100%, the document's real size.
 
