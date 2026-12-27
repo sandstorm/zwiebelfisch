@@ -63,7 +63,7 @@ export class InProcessWorker {
 type Request =
   | { type: 'init' }
   | { id: number; type: 'compile'; files: Record<string, string | Uint8Array | null>; main: string }
-  | { id: number; type: 'boxes'; path: string; ranges: { from: number; to: number }[] }
+  | { id: number; type: 'boxes' | 'textStyles'; path: string; ranges: { from: number; to: number }[] }
   | { id: number; type: 'cursor'; path: string; offset: number }
   | { id: number; type: 'click' | 'pdf' };
 
@@ -113,6 +113,8 @@ async function engineThread(session: Session, request: Exclude<Request, { type: 
     }
     case 'boxes':
       return { id: request.id, type: 'boxes', boxes: engine.boxesForRanges(request.path, request.ranges as never) };
+    case 'textStyles':
+      return { id: request.id, type: 'textStyles', styles: engine.textStyles(request.path, request.ranges as never), projectFonts: engine.projectFonts() };
     case 'cursor':
       return { id: request.id, type: 'cursor', positions: engine.jumpFromCursor(request.path, request.offset as never) };
     default:

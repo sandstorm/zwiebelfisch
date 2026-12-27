@@ -15,6 +15,7 @@
 
 mod highlight;
 mod html;
+mod text_style;
 mod world;
 
 use std::collections::{HashMap, HashSet};
@@ -27,6 +28,7 @@ use typst::layout::{Abs, Point};
 use typst_layout::{Page, PagedDocument};
 use typst::introspection::PagedPosition;
 use typst::syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind};
+use typst::text::{FontInfo, FontStyle};
 use typst::utils::hash128;
 use typst::{World, WorldExt};
 use typst_ide::Jump;
@@ -245,6 +247,34 @@ enum JumpJson {
     Source { path: String, offset: usize, from: usize, to: usize, boxes: Vec<BoxJson> },
     Url { url: String },
     Position(PositionJson),
+}
+
+/// How a source range's text is set (`TextStyle` in typst-engine.ts).
+#[derive(Serialize)]
+struct TextStyleJson {
+    family: String,
+    size: f64,
+    weight: u16,
+    italic: bool,
+    fill: Option<String>,
+    first: BaselineJson,
+    last: BaselineJson,
+    pitch: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct BaselineJson {
+    page: usize,
+    y: f64,
+}
+
+/// A face of a project font file (`ProjectFont` in typst-engine.ts).
+#[derive(Serialize)]
+struct ProjectFontJson<'a> {
+    path: &'a str,
+    family: &'a str,
+    weight: u16,
+    italic: bool,
 }
 
 #[derive(Serialize)]
@@ -492,6 +522,49 @@ impl Engine {
         .unwrap_or_default();
         to_json(&boxes.into_iter().map(box_json).collect::<Vec<_>>())
     }
+
+    /// How the text of each source range `[from, to, from, to, ...]` (UTF-16,
+    /// in ascending order, not overlapping) of `path` is set, as
+    /// `(TextStyleJson | null)[]` JSON: as most of its text is, null if none is
+    /// drawn. Text with markup of its own (`*strong*`, `_emph_`, raw, math)
+    /// does not count: it differs from the text around it on purpose.
+    #[wasm_bindgen(js_name = textStyles)]
+    pub fn text_styles(&self, path: &str, ranges: Vec<u32>) -> String {
+        let styles = (|| {
+            let document = self.document.as_ref()?;
+            let id = file_id(path)?;
+            let source = self.world.loaded_source(id)?;
+            let lines = source.lines();
+            let bytes = ranges
+                .chunks_exact(2)
+                .map(|r| Some(lines.utf16_to_byte(r[0] as usize)?..lines.utf16_to_byte(r[1] as usize)?))
+                .collect::<Option<Vec<Range<usize>>>>()?;
+            // where the text of a span starts, if it is plain text of `path`
+            let mut starts = HashMap::<Span, Option<usize>>::new();
+            Some(text_style::range_styles(document, bytes.len(), |span, offset| {
+                if span.id() != Some(id) {
+                    return None;
+                }
+                let start = *starts.entry(span).or_insert_with(|| plain_text_start(source, span));
+                let byte = start? + offset as usize;
+                let range = bytes.partition_point(|range| range.end <= byte);
+                bytes.get(range).filter(|range| range.contains(&byte)).map(|_| range)
+            }))
+        })()
+        .unwrap_or_default();
+        to_json(&styles.into_iter().map(|style| style.map(text_style_json)).collect::<Vec<_>>())
+    }
+
+    /// The faces of the project's font files, as `ProjectFontJson[]` JSON.
+    #[wasm_bindgen(js_name = projectFonts)]
+    pub fn project_fonts(&self) -> String {
+        let fonts = self.world.project_fonts().map(|(path, font)| {
+            let FontInfo { family, variant, .. } = font.info();
+            let italic = variant.style != FontStyle::Normal;
+            ProjectFontJson { path, family, weight: variant.weight.to_number(), italic }
+        });
+        to_json(&fonts.collect::<Vec<_>>())
+    }
 }
 
 impl Engine {
@@ -584,6 +657,29 @@ fn element_start(document: &PagedDocument, source: &Source, byte: usize) -> Opti
 
 fn utf16(source: &Source, byte: usize) -> usize {
     source.lines().byte_to_utf16(byte).unwrap_or(0)
+}
+
+/// Where the text of `span`'s node starts, unless markup within the paragraph
+/// sets it apart (`*strong*`, `_emph_`, raw, math).
+fn plain_text_start(source: &Source, span: Span) -> Option<usize> {
+    let node = source.find(span)?;
+    let marked = std::iter::successors(Some(&node), |node| node.parent())
+        .any(|node| matches!(node.kind(), SyntaxKind::Strong | SyntaxKind::Emph | SyntaxKind::Raw | SyntaxKind::Equation));
+    (!marked).then(|| node.offset())
+}
+
+fn text_style_json(style: text_style::RangeStyle) -> TextStyleJson {
+    let baseline = |b: text_style::Baseline| BaselineJson { page: b.page, y: b.y };
+    TextStyleJson {
+        family: style.family,
+        size: style.size,
+        weight: style.weight,
+        italic: style.italic,
+        fill: style.fill,
+        first: baseline(style.first),
+        last: baseline(style.last),
+        pitch: style.pitch,
+    }
 }
 
 fn box_json(b: highlight::PageBox) -> BoxJson {

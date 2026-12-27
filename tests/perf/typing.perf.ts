@@ -45,8 +45,8 @@ const scenarios: Scenario[] = [
   { name: 'advanced, paragraph', folder: ADVANCED, path: '/chapters/introduction.typ', after: 'while they type', inside: 'paragraph' },
   { name: 'advanced, list item', folder: ADVANCED, path: '/chapters/introduction.typ', after: 'length of a document', inside: 'listItem' },
   { name: 'advanced, table cell', folder: ADVANCED, path: '/chapters/results.typ', after: '4.5×', inside: 'tableCell' },
-  { name: 'docs, paragraph', folder: DOCS, path: SEARCH, after: 'One list finds everything', inside: 'paragraph' },
-  { name: 'docs, list item', folder: DOCS, path: SEARCH, after: 'a prefix shows only its groups', inside: 'listItem' },
+  { name: 'docs, paragraph', folder: DOCS, path: SEARCH, after: 'Drag it to move the block', inside: 'paragraph' },
+  { name: 'docs, list item', folder: DOCS, path: SEARCH, after: 'cursor and undo history survive', inside: 'listItem' },
   { name: 'docs, table cell', folder: DOCS, path: SEARCH, after: 'jumps to the heading', inside: 'tableCell' },
 ];
 const only = process.env.ZWF_PERF_SCENARIO;

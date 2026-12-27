@@ -2,7 +2,7 @@ import type { Disposable } from '../../core/disposable/disposable';
 import type { Event } from '../../core/event-emitter/event-emitter';
 import type { ProjectPath } from '../../core/paths/paths';
 import type { SourceRange } from '../../core/typst-document/typst-document';
-import type { ElementLocation, HtmlFile, TypstDiagnostic, PageIndex, PageRect, PdfEntry, PdfResult, Pt } from '../../core/typst-engine/typst-engine';
+import type { ElementLocation, HtmlFile, TypstDiagnostic, PageIndex, PageRect, PdfEntry, PdfResult, Pt, TextStyle } from '../../core/typst-engine/typst-engine';
 
 /**
  * The preview as extensions see it (`ExtensionContext.preview`): its contribution points, its view, and what its
@@ -96,6 +96,11 @@ export interface PreviewContributions {
    */
   boxesFor(path: ProjectPath, ranges: readonly SourceRange[], text: string): Promise<readonly PageRect[]>;
   /**
+   * How the text of each of the source ranges of `path` (ascending, not overlapping), which holds `text`, is set on the
+   * pages (null: it draws none), with the fonts to show it in. Null when the pages show other text than `text`.
+   */
+  textStyles(path: ProjectPath, ranges: readonly SourceRange[], text: string): Promise<DocumentTextStyles | null>;
+  /**
    * How source range `range` of `path`, which holds `text`, is drawn: its page cut down to it. Null when it draws
    * nothing or `text` is not what was compiled last.
    */
@@ -118,6 +123,23 @@ export interface PreviewContributions {
    * the values set before and compiles again.
    */
   setViewOptionValues(values: Readonly<Record<string, boolean>>): void;
+}
+
+/** How the document sets text: `PreviewContributions.textStyles`. */
+export interface DocumentTextStyles {
+  /** One per range asked for. */
+  readonly styles: readonly (TextStyle | null)[];
+  /** Every face of the families the styles name, for the browser to draw text in them. */
+  readonly fonts: readonly DocumentFont[];
+}
+
+/** A font face the document uses: one of Typst's own or of the project's files. */
+export interface DocumentFont {
+  readonly family: string;
+  readonly weight: number;
+  readonly italic: boolean;
+  /** The font file: its URL, or its data (the same `Uint8Array` as long as the project's file is the same). */
+  readonly source: string | Uint8Array;
 }
 
 /** What the menu `preview/toolbar` is shown with, and what its commands get. */

@@ -71,6 +71,14 @@ export interface TypstEngine {
    */
   boxesForRanges(path: string, ranges: readonly SourceRange[]): PageRect[];
   /**
+   * How the text of each of the source ranges of `path` (ascending, not overlapping) is set in the last compiled
+   * document: as most of its text is; null where none is drawn. Text with markup of its own (strong, emphasis, raw,
+   * math) does not count, nor do copies in an outline or a page's header or footer. Empty without a document.
+   */
+  textStyles(path: string, ranges: readonly SourceRange[]): (TextStyle | null)[];
+  /** The faces of the project's font files (see `setBinary`). */
+  projectFonts(): ProjectFont[];
+  /**
    * The bytes of memory the wasm holds now. It grows while the engine needs more (its caches, the documents) and never
    * shrinks; at `ENGINE_MEMORY_LIMIT` the engine crashes.
    */
@@ -245,6 +253,37 @@ export type SourceJump =
 export interface FontInfo {
   readonly index: number;
   readonly family: string;
+  readonly variant: { readonly style: 'normal' | 'italic' | 'oblique'; readonly weight: number };
+}
+
+/** How text is set, and where its lines are: `TypstEngine.textStyles`. */
+export interface TextStyle {
+  readonly family: string;
+  readonly size: Pt;
+  /** 100 to 900. */
+  readonly weight: number;
+  readonly italic: boolean;
+  /** `#rrggbb` or `#rrggbbaa`; null for a gradient or tiling. */
+  readonly fill: string | null;
+  /** The baselines of the first and the last line. */
+  readonly first: Baseline;
+  readonly last: Baseline;
+  /** From one line's baseline to the next; null for a single line. */
+  readonly pitch: Pt | null;
+}
+
+/** Where a line of text stands. */
+export interface Baseline {
+  readonly page: PageIndex;
+  readonly y: Pt;
+}
+
+/** A face of a font file of the project. */
+export interface ProjectFont {
+  readonly path: string;
+  readonly family: string;
+  readonly weight: number;
+  readonly italic: boolean;
 }
 
 /** A font file the engine knows the faces of, with its data loaded on first use. */
@@ -315,12 +354,18 @@ export async function createEngine(wasm: InitInput | Promise<InitInput>): Promis
       return json === undefined ? null : JSON.parse(json);
     },
     jumpFromCursor: (path, offset) => JSON.parse(call(() => engine.jumpFromCursor(path, offset))),
-    boxesForRanges: (path, ranges) =>
-      JSON.parse(call(() => engine.boxesForRanges(path, new Uint32Array(ranges.flatMap(({ from, to }) => [from, to]))))),
+    boxesForRanges: (path, ranges) => JSON.parse(call(() => engine.boxesForRanges(path, flat(ranges)))),
+    textStyles: (path, ranges) => JSON.parse(call(() => engine.textStyles(path, flat(ranges)))),
+    projectFonts: () => JSON.parse(call(() => engine.projectFonts())),
     get memoryInUse() {
       return memory.buffer.byteLength;
     },
   };
+}
+
+/** `ranges` as the wasm takes them: `[from, to, from, to, ...]`. */
+function flat(ranges: readonly SourceRange[]): Uint32Array {
+  return new Uint32Array(ranges.flatMap(({ from, to }) => [from, to]));
 }
 
 /**

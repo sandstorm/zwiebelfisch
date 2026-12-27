@@ -1,4 +1,6 @@
-import type { FontInfo } from '../../../core/typst-engine/typst-engine';
+import type { FileContent } from '../../../core/project/project';
+import type { FontInfo, ProjectFont } from '../../../core/typst-engine/typst-engine';
+import type { DocumentFont } from '../preview';
 import fontIndex from '../../../core/typst-engine/fonts.gen/index.json';
 import wasmUrl from '../../../core/typst-engine/wasm.gen/typst_engine_bg.wasm?url&no-inline';
 
@@ -32,3 +34,15 @@ const fontUrls = import.meta.glob<string>('../../../core/typst-engine/fonts.gen/
 export const DEFAULT_FONTS: readonly FontFile[] = Object.entries(fontIndex as Record<string, FontInfo[]>).map(
   ([name, faces]) => ({ name, url: fontUrls[`../../../core/typst-engine/fonts.gen/${name}`], faces }),
 );
+
+/** The faces of `families`: those of `projectFonts` (their data from the project's `files`), and Typst's default ones. */
+export function documentFonts(families: ReadonlySet<string>, projectFonts: readonly ProjectFont[], files: Readonly<Record<string, FileContent>>): DocumentFont[] {
+  const own = projectFonts.flatMap(({ path, family, weight, italic }) => {
+    const source = files[path];
+    return source instanceof Uint8Array ? [{ family, weight, italic, source }] : [];
+  });
+  const defaults = DEFAULT_FONTS.flatMap(({ url, faces }) =>
+    faces.map(({ family, variant }) => ({ family, weight: variant.weight, italic: variant.style !== 'normal', source: url })),
+  );
+  return [...own, ...defaults].filter(({ family }) => families.has(family));
+}

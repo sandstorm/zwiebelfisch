@@ -51,6 +51,7 @@ editor.updateSettings({ 'files.panel': undefined });    // back to the default
   [`workbench.rightSidePanel`], [a side panel's id, `null` (`'preview'`)], [What the right side shows first, e.g. `'preview'` or `'devtools'`. `null`: the right side starts hidden.],
   [`files.panel`], [`'auto'`, `'show'`, `'hide'` (`'auto'`)], [`auto`: the file panel is open while the project has more than one file. `hide`: no file panel at all.],
   [`invisibles.show`], [`true`, `false` (unset)], [Whether the editors show spaces, tabs and line breaks. Unset: the viewer's own choice in the View menu.],
+  [`documentStyles.show`], [`true`, `false` (unset)], [Whether the Visual editor shows text in the document's fonts, sizes, colors and spacing. Unset: the viewer's own choice, else `true`.],
   [`previewSync.followCursor`], [`true`, `false` (unset)], [Whether the preview scrolls to the cursor. Unset: the viewer's own choice, else `true`.],
   [`previewSync.highlightSelection`], [`true`, `false` (`true`)], [Whether the text selected in the editor is shaded in the preview.],
   [`pdfExport.download`], [`true`, `false` (`true`)], [The preview's "Download PDF" button. The command `pdfExport.export` works either way.],

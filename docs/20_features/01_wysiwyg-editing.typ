@@ -7,6 +7,14 @@ The Visual editor shows a Typst file as a word processor does: headings, paragra
 
 #screenshot("styling-and-shortcuts")
 
+== Document styles and zoom
+
+The Visual editor shows text as your document sets it: the font, size, weight and color of headings and paragraphs, the line height and the space between them, also where a template or a `#show` rule makes them. It follows the preview: a changed rule shows once the document is compiled.
+
+- *Close to the PDF, not the same*: lines break where the editor's width says, and pages, columns, table lines and colored backgrounds are not shown.
+- *Switch it off* with the page button in the toolbar, or "Document styles" in the View menu; then every document has the editor's own, plain look.
+- *Zoom* with − and + at the end of the toolbar; a click on the number between goes back to 100%, the document's real size.
+
 == Rendering preview
 
 The preview on the right shows the final compiled PDF, and updates while you type.

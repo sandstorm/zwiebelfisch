@@ -66,6 +66,8 @@ async function handle({ engine, files, pages, htmlFiles, packages }: Session, re
       return { id: request.id, type: 'cursor', positions: engine.jumpFromCursor(request.path, request.offset) };
     case 'boxes':
       return { id: request.id, type: 'boxes', boxes: engine.boxesForRanges(request.path, request.ranges) };
+    case 'textStyles':
+      return { id: request.id, type: 'textStyles', styles: engine.textStyles(request.path, request.ranges), projectFonts: engine.projectFonts() };
   }
 }
 

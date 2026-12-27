@@ -138,7 +138,7 @@ impl OpenElements {
 /// Whether `elem` is a page's header, footer or background: Typst lays them
 /// out as artifacts of these kinds (typst-layout's `pages/run.rs`). A page's
 /// foreground is no artifact, so it is not recognized.
-fn is_marginal(elem: &Content) -> bool {
+pub fn is_marginal(elem: &Content) -> bool {
     elem.to_packed::<ArtifactElem>().is_some_and(|artifact| {
         let kind = artifact.kind.get(StyleChain::default());
         matches!(kind, ArtifactKind::Header | ArtifactKind::Footer | ArtifactKind::Background)
@@ -222,7 +222,7 @@ fn walk_text(frame: &Frame, ts: Transform, f: &mut impl FnMut(Transform, Point, 
 }
 
 /// Calls `f` with every non-group item, its position and the transform of its frame.
-fn walk_items(frame: &Frame, ts: Transform, f: &mut impl FnMut(Transform, Point, &FrameItem)) {
+pub fn walk_items(frame: &Frame, ts: Transform, f: &mut impl FnMut(Transform, Point, &FrameItem)) {
     for (pos, item) in frame.items() {
         match item {
             FrameItem::Group(group) => {

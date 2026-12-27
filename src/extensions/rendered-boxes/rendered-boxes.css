@@ -1,3 +1,5 @@
 /* The rendered-boxes extension's styles: compiled snippets inverted in the dark, as the preview's pages are.
    See rendered-boxes.ts, which registers it. */
 .zwf-editor[data-scheme='dark'] .zwf-rendered-boxes__snippet { filter: invert(1) hue-rotate(180deg); }
+/* A block's picture has its size in pt; an inline one grows with the text around it */
+.zwf-visual__raw-block > .zwf-rendered-boxes__snippet { zoom: var(--zwf-visual-zoom, 1); }

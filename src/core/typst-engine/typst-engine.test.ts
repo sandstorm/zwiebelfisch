@@ -209,6 +209,40 @@ describe('TypstEngine', () => {
     expect(engine.boxesForRanges('/other.typ', [SourceRange.of({ from: gamma, to: gamma + 5 })])).toEqual([]);
   });
 
+  describe('textStyles', () => {
+    const stylesOf = (source: string, ...texts: string[]) => {
+      engine.setSource('/main.typ', source);
+      expect(engine.compile('/main.typ').diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+      return engine.textStyles('/main.typ', texts.map((text) => SourceRange.of({ from: source.lastIndexOf(text), to: source.lastIndexOf(text) + text.length })));
+    };
+
+    it('tells font, size, weight and color as the show rules made them', () => {
+      const source = '#set text(size: 10pt)\n#show heading: set text(size: 25pt, fill: rgb("#ff0000"), font: "DejaVu Sans Mono")\n= Title\n\nplain words';
+      const [title, plain] = stylesOf(source, 'Title', 'plain words');
+      expect(title).toMatchObject({ family: 'DejaVu Sans Mono', size: 25, weight: 700, italic: false, fill: '#ff0000', pitch: null });
+      expect(plain).toMatchObject({ family: 'Libertinus Serif', size: 10, weight: 400, fill: '#000000' });
+      expect(plain!.first.y).toBeGreaterThan(title!.last.y);
+    });
+
+    it('takes the look of the text around markup, however much is marked up', () => {
+      const [mixed, strong] = stylesOf('a *much longer strong text* b\n\n*all strong*', 'a *much longer strong text* b', '*all strong*');
+      expect(mixed).toMatchObject({ weight: 400 });
+      expect(strong).toBeNull();
+    });
+
+    it('does not count copies of a heading in the outline and the page header', () => {
+      const source = '#set page(header: context query(heading).map(it => it.body).join())\n#show outline: set text(size: 5pt)\n#outline()\n#pagebreak()\n= Title\n#pagebreak()\nend';
+      expect(stylesOf(source, 'Title')[0]).toMatchObject({ weight: 700, first: { page: 1 } });
+    });
+
+    it('tells the distance of the lines, and nothing of code and of files not in the document', () => {
+      const [text, code] = stylesOf('#set page(width: 100pt)\nmany words that need some lines to fit\n#let x = 1', 'many words that need some lines to fit', '#let x = 1');
+      expect(text!.pitch).toBeCloseTo(14.3, 0);
+      expect(code).toBeNull();
+      expect(engine.textStyles('/other.typ', [SourceRange.of({ from: 0, to: 1 })])).toEqual([]);
+    });
+  });
+
   it('returns boxes for shapes drawn from source ranges, e.g. rectangles and fraction lines', () => {
     const source = '#set page(width: 200pt, height: 200pt, margin: 0pt)\n#v(50pt)\n#rect(width: 40pt, height: 30pt)\n\n$ 1/2 $';
     engine.setSource('/main.typ', source);

@@ -87,6 +87,7 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => {
         this.#overlays.set(className, []);
         return { set: (boxes: unknown[]) => this.#overlays.set(className, boxes), dispose: () => this.#overlays.delete(className) };
       }
+      textStyles = async () => null;
       async boxesFor(path: string, ranges: { from: number; to: number }[]) {
         this.lookedUp.push([path, ranges]);
         return ranges.map(({ from, to }) => ({ page: 0, x: from, y: 0, w: to - from, h: 1 }));
@@ -347,14 +348,14 @@ describe('the built-in extensions', () => {
     expect(Object.keys(hidden.editor.files)).toEqual(['/main.typ']);
   });
 
-  it('gathers the View menu at the end of the tab bar: invisible characters, then the preview\'s view options; choosing one sets it', async () => {
+  it('gathers the View menu at the end of the tab bar: invisible characters, document styles, then the preview\'s view options; choosing one sets it', async () => {
     const { host, preview } = setup({ source: '= Hi' });
     const open = () => {
       host.querySelector<HTMLButtonElement>('.zwf-editor__view-menu')!.click();
       return host.querySelector<HTMLElement>('[role=menu][aria-label="View"]')!;
     };
     const entries = (menu: HTMLElement) => [...menu.children].map((child) => (child.getAttribute('role') === 'separator' ? '---' : `${child.textContent} ${child.getAttribute('aria-checked')}`));
-    expect(entries(open())).toEqual(['Invisible characters false', '---', '✓Comments true', 'Page guides false', 'Box outlines false', 'Block spacing false']);
+    expect(entries(open())).toEqual(['Invisible characters false', '✓Document styles true', '---', '✓Comments true', 'Page guides false', 'Box outlines false', 'Block spacing false']);
     [...open().children].find((child) => child.textContent === 'Page guides')!.dispatchEvent(new MouseEvent('click'));
     await Promise.resolve();
     expect(preview.viewValues).toEqual({ 'previewGuides.pageGuides': true });

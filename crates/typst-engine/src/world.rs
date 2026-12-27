@@ -191,6 +191,11 @@ impl MemoryWorld {
         self.book = LazyHash::new(book);
     }
 
+    /// The faces of the project's font files, each with its file's path.
+    pub fn project_fonts(&self) -> impl Iterator<Item = (&str, &Font)> {
+        self.project_fonts.iter().flat_map(|(path, fonts)| fonts.iter().map(move |font| (path.as_str(), font)))
+    }
+
     pub fn set_main(&mut self, id: FileId) {
         self.main = id;
     }

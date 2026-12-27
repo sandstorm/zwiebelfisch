@@ -10,11 +10,13 @@ import { overlay, OverlayLayer } from './pages/overlays';
 import { PageList } from './pages/page-list';
 import { snippet } from './pages/snippet';
 import type { FileContent } from '../../core/project/project';
+import { documentFonts } from './worker/engine-assets';
 import { EngineWorker } from './worker/worker';
 import { measureNextFrame } from '../next-frame/next-frame';
 import { LatestOnly } from './latest-only/latest-only';
 import { NO_MENUS, PreviewToolbar, type PreviewMenus } from './toolbar/toolbar';
 import type {
+  DocumentTextStyles,
   EngineCrash,
   LoadEvent,
   PreviewContributions,
@@ -165,6 +167,17 @@ export class Preview implements PreviewContributions {
     if (ranges.length === 0 || this.compiled.files[path] !== text) return [];
     const response = await this.engine.request({ type: 'boxes', path, ranges: [...ranges] });
     return response.type === 'boxes' ? response.boxes : [];
+  }
+
+  async textStyles(path: ProjectPath, ranges: readonly SourceRange[], text: string): Promise<DocumentTextStyles | null> {
+    await this.compiles.idle();
+    if (this.active) await this.pagesOfLatest();
+    const { files } = this.compiled;
+    if (files[path] !== text) return null;
+    const response = await this.engine.request({ type: 'textStyles', path, ranges: [...ranges] });
+    if (response.type !== 'textStyles') return null;
+    const families = new Set(response.styles.flatMap((style) => (style ? [style.family] : [])));
+    return { styles: response.styles, fonts: documentFonts(families, response.projectFonts, files) };
   }
 
   /**

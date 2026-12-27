@@ -694,7 +694,7 @@ activate({ sourceEditor, subscriptions }) {
 
 `preview.registerViewOption(option)`: a checkbox in the View menu that changes only what the preview shows. `apply` adds Typst lines (a prelude) before the main file; the documents stay untouched and exports never see it.
 
-The preview compiles in its worker; extensions add every control (its toolbar is the menu `preview/toolbar`) and drive it: `reveal`, `onDidClickPage`, `boxesFor`, `snippet`, `setZoom`, `exportPdf`, `onDidChangeDiagnostics`, `onDidRender`.
+The preview compiles in its worker; extensions add every control (its toolbar is the menu `preview/toolbar`) and drive it: `reveal`, `onDidClickPage`, `boxesFor`, `textStyles`, `snippet`, `setZoom`, `exportPdf`, `onDidChangeDiagnostics`, `onDidRender`.
 
 ```ts
 activate({ preview, subscriptions }) {
@@ -813,6 +813,8 @@ Each kind has an explicit tie-breaker, so the result never depends on the list's
   [`labels`], [label index, reference chips, label tags, the `@` list], [nodes, toolbar, completion, search, links, paste edit],
   [`styles`], [the project's `/// @style` declarations; "New style…"], [node, mark, commands, menus, search],
   [`invisibles`], ["Invisible characters" in the View menu], [Tiptap extension, source editor, menu, command],
+  [`documentStyles`], [the Visual editor's text in the fonts, sizes, colors and spacing of the compiled pages], [Tiptap extension, View menu, toolbar, command, setting],
+  [`visualZoom`], [zoom of the Visual editor], [toolbar, commands, style sheet],
   [`slashCommands`], [`/` lists the Insert, list, Align and text style menus], [completion],
   [`previewProgress`], [the preview's loading note and error message], [pane overlay],
   [`previewSync`], [the preview follows the cursor; a click selects the source], [menu, page overlay],

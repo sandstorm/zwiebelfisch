@@ -26,7 +26,9 @@ import { sourceControl } from '../extensions/source-control/source-control';
 import { changes } from '../extensions/changes/changes';
 import { documentLinks } from '../extensions/document-links/document-links';
 import { images } from '../extensions/images/images';
+import { documentStyles } from '../extensions/document-styles/document-styles';
 import { invisibles } from '../extensions/invisibles/invisibles';
+import { visualZoom } from '../extensions/visual-zoom/visual-zoom';
 import { blockGaps } from '../extensions/block-gaps/block-gaps';
 import { blockHandle } from '../extensions/block-handle/block-handle';
 import { clipboard } from '../extensions/clipboard/clipboard';
@@ -281,6 +283,8 @@ function builtinExtensions(): Extension[] {
     labels(),
     styles(),
     invisibles(),
+    documentStyles(),
+    visualZoom(),
     slashCommands(),
     previewProgress(),
     previewSync(),
