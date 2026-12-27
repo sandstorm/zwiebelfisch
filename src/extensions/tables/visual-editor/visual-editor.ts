@@ -3,6 +3,8 @@ import { Extension, findParentNode, type Editor } from '@tiptap/core';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { svg, type Anchor, type ChainButton, type FloatingBar, type TypstNodeSpec } from '../../../hosts/visual-editor/visual-editor';
 import type { CellWrap } from '../model/table-layout';
+import { trackLength } from '../model/column-widths';
+import { columnResizing } from './column-resizing';
 import { tableToTypst } from './table-printing';
 import { parseTable } from './table-parser';
 
@@ -12,6 +14,7 @@ import { parseTable } from './table-parser';
  */
 const Tables = Extension.create({
   name: 'typstTables',
+  addProseMirrorPlugins: () => [columnResizing()],
   addExtensions: () => [
     Table.extend({
       group: 'block figureBody',
@@ -78,17 +81,24 @@ export const TABLE_EDITS: ChainButton[] = [
 
 /**
  * A cell's attributes: Tiptap's (`colspan`, `rowspan`), and as written: `track`, its column's entry of
- * `columns: (..)` (`2fr`); `wrap`, the calls around its content (`z(1)[..]`), shown as a label; `cellArgs`, the other
+ * `columns: (..)` (`2fr`), drawn if it is a length; `wrap`, the calls around its content (`z(1)[..]`), shown as a label; `cellArgs`, the other
  * arguments of its `table.cell(..)`; `lead`, the comments before it.
  */
 function cellAttributes(this: { parent?: () => Record<string, unknown> }) {
   return {
     ...this.parent?.(),
-    track: { default: null, rendered: false },
+    track: { default: null, renderHTML: ({ track, colspan }: { track: string | null; colspan: number }) => (track && colspan === 1 ? trackStyle(track) : {}) },
     wrap: { default: null, renderHTML: ({ wrap }: { wrap: CellWrap | null }) => (wrap ? { 'data-wrap': `${wrap.open}[…]${wrap.close}` } : {}) },
     cellArgs: { default: [], rendered: false },
     lead: { default: null, rendered: false },
   };
+}
+
+/** The width of a column whose entry is a length, in the size the text is shown in. */
+function trackStyle(track: string): { style?: string } {
+  const em = trackLength(track, 1);
+  if (track.endsWith('em') && em !== null) return { style: `--zwf-tables-track: ${em}em` };
+  return em === null ? {} : { style: `--zwf-tables-track: calc(${em}em / var(--zwf-visual-text-size, 11))` };
 }
 
 /** Above the table holding the cursor, or null. */

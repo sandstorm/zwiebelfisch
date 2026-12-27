@@ -90,6 +90,7 @@ The Visual editor shows a grid with a header row and the caption below; the prev
 
 - Insert → Insert table: a 2 × 2 `#table`.
 - If you select fields, you get controls to manipulate the table, i.e. add row, add column, delete row, delete column, merge cells, split a cell, mark as header row.
+- To resize a column, drag its edge; a double click on the edge makes the column fit its content (`auto`), Escape cancels. Only `columns` changes: `(auto, 1fr)` becomes `(45mm, 1fr)`, two fractions share their width anew (`(1.3fr, 0.7fr)`), a length keeps its unit.
 - Merged cells are `table.cell(colspan: 2, ..)` and `table.cell(rowspan: 2, ..)`; other arguments of `table.cell` (`fill`, `breakable`, `..style`) stay as written.
 - A cell written in a function call around its text, such as `rating(1)[fast]`, shows the call as a small label above the text; the text is editable, the call stays.
 - Comments between the cells stay where they are.

@@ -1,9 +1,12 @@
 /* The tables extension's styles: tables in the Visual editor.
    See tables.ts, which registers it; colors from the widget's --zwf-* tokens. */
 .zwf-tables__table { border-collapse: collapse; margin: 0 0 0.7em; table-layout: auto; }
+/* How wide a column is: as just dragged, else as its length in `columns` says, else as measured. Not for a table within */
+.zwf-tables__table { --zwf-tables-dragged: initial; --zwf-tables-track: initial; --zwf-visual-column-width: initial; }
 .zwf-tables__table td,
 .zwf-tables__table th {
-  box-sizing: border-box; width: var(--zwf-visual-column-width); min-width: min(3em, var(--zwf-visual-column-width, 3em));
+  --zwf-tables-width: var(--zwf-tables-dragged, var(--zwf-tables-track, var(--zwf-visual-column-width)));
+  box-sizing: border-box; width: var(--zwf-tables-width); min-width: min(3em, var(--zwf-tables-width, 3em));
   padding: 2px 8px; border: 1px solid var(--zwf-border); vertical-align: top;
 }
 .zwf-tables__table td > :last-child,
@@ -16,3 +19,9 @@ figure .zwf-tables__table { margin: 0 auto 0.2em; }
   content: attr(data-wrap); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: ui-monospace, monospace; font-size: 0.75em; color: var(--zwf-muted); user-select: none; pointer-events: none;
 }
+/* The handle on the edge of a column under the pointer: wider than the line it draws */
+.zwf-tables__edge {
+  position: absolute; z-index: 2; width: 9px; margin-left: -5px; cursor: col-resize; touch-action: none; user-select: none;
+  background: linear-gradient(var(--zwf-accent), var(--zwf-accent)) center / 2px 100% no-repeat;
+}
+.zwf-tables__edge[hidden] { display: none; }

@@ -149,6 +149,23 @@ describe('document styles in the Visual editor', () => {
     expect(editor.files['/main.typ']).toBe(GROUNDS);
   });
 
+  it('resizes a column in one undo step', async () => {
+    const { compile, root, editor, host, press } = setup({}, '#table(columns: 2, [a], [b])\n');
+    await compile();
+    const cell = root.querySelector('td')!;
+    cell.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+    const send = (target: EventTarget, type: string, x: number) => target.dispatchEvent(new MouseEvent(type, { clientX: x, bubbles: true }));
+    send(cell, 'mousemove', 98);
+    const handle = host.querySelector<HTMLElement>('.zwf-tables__edge')!;
+    send(handle, 'pointerdown', 100);
+    for (const x of [120, 160, 200]) send(handle, 'pointermove', x);
+    send(handle, 'pointerup', 200);
+    expect(editor.files['/main.typ']).toMatch(/^#table\(columns: \(\d+mm, auto\), \[a\], \[b\]\)\n$/);
+    press('Undo');
+    expect(editor.files['/main.typ']).toBe('#table(columns: 2, [a], [b])\n');
+    expect(root.querySelector('td')!.getAttribute('style')).not.toContain('dragged');
+  });
+
   it('shows the text as before when switched off, by the toolbar or the setting', async () => {
     const { compile, root, block, press } = setup();
     await compile();

@@ -76,18 +76,26 @@ export const NEW_TABLE: TableStyle = {
 
 /**
  * The `columns` value of columns with `entries` (their cells' `track`; null for a column added in the editor): the
- * count, or the array as written while the columns have its entries, or else the entries in the array's style. An
- * added column gets `1fr` if every other entry is a fraction (the columns share the width; so does the new one),
- * else `auto`.
+ * count while none has an entry, or the array as written while the columns have its entries, or else the entries in the
+ * array's style.
  */
 export function columnsSource(tracks: TrackSizes | null, entries: (string | null)[]): string {
-  if (!tracks) return String(entries.length);
-  if (sameEntries(entries, tracks)) return tracks.source;
-  const added = entries.every((entry) => entry === null || FRACTION.test(entry)) ? '1fr' : 'auto';
-  const written = entries.map((entry) => entry ?? added);
+  if (!tracks && sameEntries(entries, null)) return String(entries.length);
+  if (tracks && sameEntries(entries, tracks)) return tracks.source;
+  const { open, sep, close: end } = tracks ?? { open: '(', sep: ', ', close: ')' };
+  const written = writtenEntries(tracks, entries);
   // `(1fr)` would be `1fr` in parentheses, not an array
-  const close = written.length === 1 && !tracks.close.trimStart().startsWith(',') ? `,${tracks.close}` : tracks.close;
-  return tracks.open + written.join(tracks.sep) + close;
+  const close = written.length === 1 && !end.trimStart().startsWith(',') ? `,${end}` : end;
+  return open + written.join(sep) + close;
+}
+
+/**
+ * `entries` as they are written: a column added to an array gets `1fr` if every other entry is a fraction (the columns
+ * share the width; so does the new one), else `auto`, as those of a count are.
+ */
+export function writtenEntries(tracks: TrackSizes | null, entries: (string | null)[]): string[] {
+  const added = tracks && entries.every((entry) => entry === null || FRACTION.test(entry)) ? '1fr' : 'auto';
+  return entries.map((entry) => entry ?? added);
 }
 
 /** Whether columns with `entries` (their cells' `track`) are the ones `columns` was written for: all null for a count. */

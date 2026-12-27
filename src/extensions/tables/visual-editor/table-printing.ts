@@ -23,7 +23,8 @@ export function tableToTypst(out: TypstSerializeState, table: Node, pos: number)
     rows.push(cells);
   });
   const layout: TableLayout | null = table.attrs.layout;
-  if (layout && hasShape(table, rows, layout)) return printInLayout(out, rows.flat(), layout);
+  const gaps = layout && hasShape(table, rows, layout) ? gapsWithColumns(layout, columnTracks(table)) : null;
+  if (layout && gaps) return printInLayout(out, rows.flat(), { ...layout, gaps });
   const style = layout?.style ?? NEW_TABLE;
   out.hidden(style.head[0] + columnsSource(style.tracks, columnTracks(table)) + style.head[1]);
   const indent = /\s*$/.exec(style.head[1])![0] || ' ';
@@ -47,12 +48,22 @@ interface PlacedCell {
   pos: number;
 }
 
-/** Whether the table still has the cells, spans, columns and header its source `layout` was made for. */
-function hasShape(table: Node, rows: PlacedCell[][], { columns, spans, header, style }: TableLayout): boolean {
+/** Whether the table still has the cells, spans, number of columns and header its source `layout` was made for. */
+function hasShape(table: Node, rows: PlacedCell[][], { columns, spans, header }: TableLayout): boolean {
   const cells = rows.flat();
   const sameSpans = cells.length === spans.length && cells.every(({ cell }, i) => cell.attrs.colspan === spans[i][0] && cell.attrs.rowspan === spans[i][1]);
-  const shape = sameSpans && TableMap.get(table).width === columns && isHeaderRow(rows[0]) === header;
-  return shape && sameEntries(columnTracks(table), style.tracks);
+  return sameSpans && TableMap.get(table).width === columns && isHeaderRow(rows[0]) === header;
+}
+
+/**
+ * The source around the cells, with the `columns` of a table whose columns were resized; null if one of them is new, so
+ * that the source around its cells is another's.
+ */
+function gapsWithColumns({ gaps, columns, style }: TableLayout, entries: (string | null)[]): string[] | null {
+  if (sameEntries(entries, style.tracks)) return gaps;
+  const before = style.head[0] + (style.tracks?.source ?? columns);
+  if ((style.tracks && entries.includes(null)) || !gaps[0].startsWith(before)) return null;
+  return [style.head[0] + columnsSource(style.tracks, entries) + gaps[0].slice(before.length), ...gaps.slice(1)];
 }
 
 /** A row of header cells only (Tiptap's header row). */
@@ -64,7 +75,7 @@ function isHeaderRow(row: PlacedCell[]): boolean {
  * Per column, the `columns` entry its cells of that column alone carry (`2fr`); null for a column made in the editor
  * or a count.
  */
-function columnTracks(table: Node): (string | null)[] {
+export function columnTracks(table: Node): (string | null)[] {
   const map = TableMap.get(table);
   const tracks: (string | null)[] = Array.from({ length: map.width }, () => null);
   for (const pos of new Set(map.map)) {
