@@ -2,7 +2,7 @@ import type { Disposable } from '../../core/disposable/disposable';
 import type { Event } from '../../core/event-emitter/event-emitter';
 import type { ProjectPath } from '../../core/paths/paths';
 import type { SourceRange } from '../../core/typst-document/typst-document';
-import type { ElementLocation, HtmlFile, TypstDiagnostic, PageIndex, PageRect, PdfEntry, PdfResult, Pt, TextStyle } from '../../core/typst-engine/typst-engine';
+import type { ElementLocation, HtmlFile, TypstDiagnostic, PageIndex, PageRect, PdfEntry, PdfResult, Pt, TextGround, TextStyle } from '../../core/typst-engine/typst-engine';
 
 /**
  * The preview as extensions see it (`ExtensionContext.preview`): its contribution points, its view, and what its
@@ -129,6 +129,8 @@ export interface PreviewContributions {
 export interface DocumentTextStyles {
   /** One per range asked for. */
   readonly styles: readonly (TextStyle | null)[];
+  /** What it stands on and between, one per range. */
+  readonly grounds: readonly (TextGround | null)[];
   /** Every face of the families the styles name, for the browser to draw text in them. */
   readonly fonts: readonly DocumentFont[];
 }

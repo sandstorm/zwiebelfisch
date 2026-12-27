@@ -1,6 +1,7 @@
 // How the Visual editor shows text the way the compiled document sets it, as CSS. No DOM. See documentStyles in
 // ../document-styles.ts.
-import type { TextStyle } from '../../../core/typst-engine/typst-engine';
+import type { TextGround, TextStyle } from '../../../core/typst-engine/typst-engine';
+import { areaKey, isFilled, shownColor } from './grounds';
 
 /** A textblock of the Visual editor, in document order. */
 export interface TextBlock {
@@ -18,6 +19,8 @@ export interface Looks {
   readonly root: string;
   /** Of each block. */
   readonly blocks: readonly string[];
+  /** Below the area each block stands on, where the next one stands on another: the space (pt) to it, else null. */
+  readonly below: readonly (number | null)[];
   /** Of a new block until the next compile: how the last one of its kind looks. */
   readonly kinds: ReadonlyMap<string, string>;
 }
@@ -28,7 +31,8 @@ export interface Looks {
  * - The space between two blocks is measured where both are on one page, else as between two others of these kinds.
  * Null when none has a style: the document does not draw this text.
  */
-export function documentLooks(blocks: readonly TextBlock[], styles: readonly (TextStyle | null)[]): Looks | null {
+export function documentLooks(blocks: readonly TextBlock[], measured: readonly (TextStyle | null)[], grounds: readonly (TextGround | null)[] = []): Looks | null {
+  const styles = measured.map((style) => (style?.emphasized ? { ...style, weight: 400, italic: false } : style));
   const body = bodyStyle(blocks, styles);
   if (!body) return null;
   const leading = leadings(styles);
@@ -37,16 +41,18 @@ export function documentLooks(blocks: readonly TextBlock[], styles: readonly (Te
     const style = styles[i];
     if (style) ofKind.set(kind, style);
   });
-  const gaps = spaces(blocks, styles, leading);
+  const gaps = spaces(blocks, styles, grounds, leading);
+  // whether the space after a block is outside of the area it stands on
+  const leaves = blocks.map((_, i) => grounds[i]?.area != null && areaKey(grounds[i]) !== areaKey(grounds[i + 1]));
   const css = blocks.map(({ kind }, i) => {
     const style = styles[i] ?? ofKind.get(kind);
-    return style ? blockCss(style, { body, leading: leading(style), above: gaps[i - 1] != null, below: gaps[i] ?? null }) : '';
+    return style ? blockCss(style, { body, leading: leading(style), above: gaps[i - 1] != null, below: leaves[i] ? 0 : (gaps[i] ?? null), filled: isFilled(grounds[i]) }) : '';
   });
   const kinds = new Map<string, string>();
   blocks.forEach(({ kind }, i) => {
     if (css[i]) kinds.set(kind, css[i]);
   });
-  return { root: `${fontCss(body)}font-size:calc(${body.size}pt * var(--zwf-visual-zoom, 1));line-height:${round(leading(body))};`, blocks: css, kinds };
+  return { root: `${fontCss(body)}font-size:calc(${body.size}pt * var(--zwf-visual-zoom, 1));line-height:${round(leading(body))};`, blocks: css, below: gaps.map((gap, i) => (leaves[i] ? gap : null)), kinds };
 }
 
 /** The name the browser knows `family` by: its own, so that the page's fonts and the document's never mix. */
@@ -81,40 +87,69 @@ function leadings(styles: readonly (TextStyle | null)[]): (style: TextStyle) => 
 }
 
 /** The space (pt) between the line boxes of each block and the next; null: not known, the editor's own space stays. */
-function spaces(blocks: readonly TextBlock[], styles: readonly (TextStyle | null)[], leading: (style: TextStyle) => number): (number | null)[] {
+function spaces(blocks: readonly TextBlock[], styles: readonly (TextStyle | null)[], grounds: readonly (TextGround | null)[], leading: (style: TextStyle) => number): (number | null)[] {
   const between = new Map<string, number>();
   const pair = (i: number) => `${blocks[i].kind} ${blocks[i + 1].kind}`;
   const measured = blocks.map((_, i) => {
     const [style, next] = [styles[i], styles[i + 1]];
-    if (!style || !next || !blocks[i + 1].follows || style.last.page !== next.first.page) return null;
-    const distance = next.first.y - style.last.y;
-    // the next column
-    if (distance <= 0) return null;
-    const space = Math.max(0, distance - (leading(style) / 2 - BASELINE) * style.size - (leading(next) / 2 + BASELINE) * next.size);
-    // something the editor does not show stands between (a floating figure)
-    if (space > MAX_SPACE * style.size) return null;
-    between.set(pair(i), space);
+    if (!style || !next || !blocks[i + 1].follows) return null;
+    const space = spaceBetween({ style, ground: grounds[i], leading: leading(style) }, { style: next, ground: grounds[i + 1], leading: leading(next) });
+    if (space !== null) between.set(pair(i), space);
     return space;
   });
   return measured.map((space, i) => space ?? (blocks[i + 1]?.follows ? (between.get(pair(i)) ?? null) : null));
 }
 
-function blockCss(style: TextStyle, { body, leading, above, below }: { body: TextStyle; leading: number; above: boolean; below: number | null }): string {
+/** The space (pt) from where `above`, or the area it stands on, ends to where `below` or its area starts; null: not on one page. */
+function spaceBetween(above: SetText, below: SetText): number | null {
+  const [last, first] = [above.style.last, below.style.first];
+  // higher up: in the next column
+  if (last.page !== first.page || first.y <= last.y) return null;
+  const isOneArea = areaKey(above.ground) === areaKey(below.ground);
+  const start = (isOneArea ? undefined : below.ground?.area?.bounds.top) ?? first.y - (below.leading / 2 + BASELINE) * below.style.size;
+  return spaceUpTo(start, above, isOneArea);
+}
+
+/** The space (pt) from where `above` ends (its area, unless the next text is on it, too) to `start`. */
+function spaceUpTo(start: number, { style, ground, leading }: SetText, isOneArea: boolean): number | null {
+  const end = (isOneArea ? undefined : ground?.area?.bounds.bottom) ?? style.last.y + (leading / 2 - BASELINE) * style.size;
+  // more: something the editor does not show stands between (a floating figure)
+  return start - end > MAX_SPACE * style.size ? null : Math.max(0, start - end);
+}
+
+/** A block's text as the document sets it. */
+interface SetText {
+  readonly style: TextStyle;
+  readonly ground: TextGround | null;
+  readonly leading: number;
+}
+
+function blockCss(style: TextStyle, { body, leading, above, below, filled }: BlockContext): string {
   const margins = (above ? 'margin-top:0;' : '') + (below === null ? '' : `margin-bottom:${round(below / style.size)}em;`);
-  return `${fontCss(style)}font-size:${round(style.size / body.size)}em;line-height:${round(leading)};${margins}`;
+  return `${fontCss(style, filled)}font-size:${round(style.size / body.size)}em;line-height:${round(leading)};${margins}`;
 }
 
-function fontCss({ family, weight, italic, fill }: TextStyle): string {
-  return `font-family:"${browserFamily(family).replace(/["\\]/g, '')}","${family.replace(/["\\]/g, '')}",Georgia,serif;font-weight:${weight};font-style:${italic ? 'italic' : 'normal'};${colorCss(fill)}`;
+/** What of its surroundings a block's look depends on. */
+interface BlockContext {
+  readonly body: TextStyle;
+  readonly leading: number;
+  /** Whether the space above it is the block's before it. */
+  readonly above: boolean;
+  /** The space (pt) below it; null: the editor's own. */
+  readonly below: number | null;
+  /** Whether it stands on a colored ground. */
+  readonly filled: boolean;
 }
 
-/** The text color `fill`, made lighter in the dark; none for (almost) black, which is the editor's own, and for what only shows on a colored ground. */
-function colorCss(fill: string | null): string {
+function fontCss({ family, weight, italic, fill }: TextStyle, filled = false): string {
+  return `font-family:"${browserFamily(family).replace(/["\\]/g, '')}","${family.replace(/["\\]/g, '')}",Georgia,serif;font-weight:${weight};font-style:${italic ? 'italic' : 'normal'};${colorCss(fill, filled)}`;
+}
+
+/** The text color `fill`, made lighter in the dark; none for (almost) black, the editor's own, and for white on no ground. */
+function colorCss(fill: string | null, filled: boolean): string {
   if (!fill) return '';
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(fill.slice(at, at + 2), 16) / 255);
-  const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
-  const isGray = Math.max(r, g, b) - Math.min(r, g, b) < 0.06;
-  if (brightness > 0.85 || (isGray && brightness < 0.3)) return '';
+  const { brightness, isGray } = shownColor(fill);
+  if ((brightness > 0.85 && !filled) || (isGray && brightness < 0.3)) return '';
   return `color:light-dark(${fill}, oklch(from ${fill} max(l, 0.72) c h));`;
 }
 

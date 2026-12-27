@@ -13,6 +13,7 @@
 //! - A panic aborts (the wasm traps) and leaves the module unusable: every
 //!   later call fails. `onPanic` tells JS the panic's message first.
 
+mod ground;
 mod highlight;
 mod html;
 mod text_style;
@@ -257,6 +258,7 @@ struct TextStyleJson {
     weight: u16,
     italic: bool,
     fill: Option<String>,
+    emphasized: bool,
     first: BaselineJson,
     last: BaselineJson,
     pitch: Option<f64>,
@@ -266,6 +268,46 @@ struct TextStyleJson {
 struct BaselineJson {
     page: usize,
     y: f64,
+}
+
+/// What a source range's text stands on (`TextGround` in typst-engine.ts).
+#[derive(Serialize)]
+struct TextGroundJson<'a> {
+    page: usize,
+    text: BoundsJson,
+    area: Option<AreaJson<'a>>,
+    lines: SidesJson<'a>,
+}
+
+#[derive(Serialize)]
+struct AreaJson<'a> {
+    bounds: BoundsJson,
+    fill: Option<&'a str>,
+    frame: SidesJson<'a>,
+    rounded: bool,
+}
+
+#[derive(Serialize)]
+struct BoundsJson {
+    left: f64,
+    top: f64,
+    right: f64,
+    bottom: f64,
+}
+
+#[derive(Serialize)]
+struct SidesJson<'a> {
+    top: Option<LineJson<'a>>,
+    right: Option<LineJson<'a>>,
+    bottom: Option<LineJson<'a>>,
+    left: Option<LineJson<'a>>,
+}
+
+#[derive(Serialize)]
+struct LineJson<'a> {
+    at: f64,
+    width: f64,
+    color: &'a str,
 }
 
 /// A face of a project font file (`ProjectFont` in typst-engine.ts).
@@ -526,33 +568,30 @@ impl Engine {
     /// How the text of each source range `[from, to, from, to, ...]` (UTF-16,
     /// in ascending order, not overlapping) of `path` is set, as
     /// `(TextStyleJson | null)[]` JSON: as most of its text is, null if none is
-    /// drawn. Text with markup of its own (`*strong*`, `_emph_`, raw, math)
-    /// does not count: it differs from the text around it on purpose.
+    /// drawn. Raw text and math do not count, `*strong*` and `_emph_` only
+    /// where there is no other: they differ from the text around on purpose.
     #[wasm_bindgen(js_name = textStyles)]
     pub fn text_styles(&self, path: &str, ranges: Vec<u32>) -> String {
-        let styles = (|| {
-            let document = self.document.as_ref()?;
-            let id = file_id(path)?;
-            let source = self.world.loaded_source(id)?;
-            let lines = source.lines();
-            let bytes = ranges
-                .chunks_exact(2)
-                .map(|r| Some(lines.utf16_to_byte(r[0] as usize)?..lines.utf16_to_byte(r[1] as usize)?))
-                .collect::<Option<Vec<Range<usize>>>>()?;
-            // where the text of a span starts, if it is plain text of `path`
-            let mut starts = HashMap::<Span, Option<usize>>::new();
-            Some(text_style::range_styles(document, bytes.len(), |span, offset| {
-                if span.id() != Some(id) {
-                    return None;
-                }
-                let start = *starts.entry(span).or_insert_with(|| plain_text_start(source, span));
-                let byte = start? + offset as usize;
-                let range = bytes.partition_point(|range| range.end <= byte);
-                bytes.get(range).filter(|range| range.contains(&byte)).map(|_| range)
-            }))
-        })()
-        .unwrap_or_default();
+        let styles = self
+            .drawn_ranges(path, &ranges, |document, count, range_of| {
+                text_style::range_styles(document, count, |span, offset| {
+                    range_of(span, offset).filter(|(_, part)| *part != TextPart::Apart).map(|(range, part)| (range, part == TextPart::Emphasized))
+                })
+            })
+            .unwrap_or_default();
         to_json(&styles.into_iter().map(|style| style.map(text_style_json)).collect::<Vec<_>>())
+    }
+
+    /// What the text of each source range (as `textStyles` takes them) stands
+    /// on and between, as `(TextGroundJson | null)[]` JSON, null if none is drawn.
+    #[wasm_bindgen(js_name = textGrounds)]
+    pub fn text_grounds(&self, path: &str, ranges: Vec<u32>) -> String {
+        let grounds = self
+            .drawn_ranges(path, &ranges, |document, count, range_of| {
+                ground::range_grounds(document, count, |span, offset| range_of(span, offset).map(|(range, _)| range))
+            })
+            .unwrap_or_default();
+        to_json(&grounds.iter().map(|ground| ground.as_ref().map(text_ground_json)).collect::<Vec<_>>())
     }
 
     /// The faces of the project's font files, as `ProjectFontJson[]` JSON.
@@ -568,6 +607,35 @@ impl Engine {
 }
 
 impl Engine {
+    /// What `find` finds in the compiled document for the source ranges
+    /// `[from, to, ...]` (UTF-16, ascending, not overlapping) of `path`: it gets
+    /// their number, and which one a glyph's text is in and as which part.
+    fn drawn_ranges<T>(
+        &self,
+        path: &str,
+        ranges: &[u32],
+        find: impl FnOnce(&PagedDocument, usize, &mut dyn FnMut(Span, u16) -> Option<(usize, TextPart)>) -> T,
+    ) -> Option<T> {
+        let document = self.document.as_ref()?;
+        let id = file_id(path)?;
+        let source = self.world.loaded_source(id)?;
+        let lines = source.lines();
+        let bytes = ranges
+            .chunks_exact(2)
+            .map(|r| Some(lines.utf16_to_byte(r[0] as usize)?..lines.utf16_to_byte(r[1] as usize)?))
+            .collect::<Option<Vec<Range<usize>>>>()?;
+        let mut parts = HashMap::<Span, Option<(usize, TextPart)>>::new();
+        Some(find(document, bytes.len(), &mut |span, offset| {
+            if span.id() != Some(id) {
+                return None;
+            }
+            let (start, part) = (*parts.entry(span).or_insert_with(|| text_part(source, span)))?;
+            let byte = start + offset as usize;
+            let range = bytes.partition_point(|range| range.end <= byte);
+            bytes.get(range).filter(|range| range.contains(&byte)).map(|_| (range, part))
+        }))
+    }
+
     /// The jump for a click that landed on source `byte` in file `id`. Prefers
     /// the span of the glyph under the click: its node range and its boxes
     /// give precise highlights; falls back to the syntax leaf at `byte`.
@@ -659,13 +727,53 @@ fn utf16(source: &Source, byte: usize) -> usize {
     source.lines().byte_to_utf16(byte).unwrap_or(0)
 }
 
-/// Where the text of `span`'s node starts, unless markup within the paragraph
-/// sets it apart (`*strong*`, `_emph_`, raw, math).
-fn plain_text_start(source: &Source, span: Span) -> Option<usize> {
+/// What markup within the paragraph makes of a piece of text.
+#[derive(Clone, Copy, PartialEq)]
+enum TextPart {
+    Plain,
+    /// `*strong*` or `_emph_`.
+    Emphasized,
+    /// Raw text or math: in a font of its own.
+    Apart,
+}
+
+/// Where the text of `span`'s node starts, and which part it is.
+fn text_part(source: &Source, span: Span) -> Option<(usize, TextPart)> {
     let node = source.find(span)?;
-    let marked = std::iter::successors(Some(&node), |node| node.parent())
-        .any(|node| matches!(node.kind(), SyntaxKind::Strong | SyntaxKind::Emph | SyntaxKind::Raw | SyntaxKind::Equation));
-    (!marked).then(|| node.offset())
+    let mut part = TextPart::Plain;
+    for around in std::iter::successors(Some(&node), |node| node.parent()) {
+        match around.kind() {
+            SyntaxKind::Raw | SyntaxKind::Equation => return Some((node.offset(), TextPart::Apart)),
+            SyntaxKind::Strong | SyntaxKind::Emph => part = TextPart::Emphasized,
+            _ => {}
+        }
+    }
+    Some((node.offset(), part))
+}
+
+fn text_ground_json(ground: &ground::Ground) -> TextGroundJson<'_> {
+    TextGroundJson {
+        page: ground.page,
+        text: bounds_json(ground.text),
+        area: ground.area.as_ref().map(|area| AreaJson {
+            bounds: bounds_json(area.bounds),
+            fill: area.fill.as_deref(),
+            frame: sides_json(&area.frame),
+            rounded: area.rounded,
+        }),
+        lines: sides_json(&ground.lines),
+    }
+}
+
+fn bounds_json(b: ground::Bounds) -> BoundsJson {
+    BoundsJson { left: b.left, top: b.top, right: b.right, bottom: b.bottom }
+}
+
+fn sides_json(sides: &ground::Sides<ground::Line>) -> SidesJson<'_> {
+    fn line(line: &Option<ground::Line>) -> Option<LineJson<'_>> {
+        line.as_ref().map(|line| LineJson { at: line.at, width: line.width, color: &line.color })
+    }
+    SidesJson { top: line(&sides.top), right: line(&sides.right), bottom: line(&sides.bottom), left: line(&sides.left) }
 }
 
 fn text_style_json(style: text_style::RangeStyle) -> TextStyleJson {
@@ -676,6 +784,7 @@ fn text_style_json(style: text_style::RangeStyle) -> TextStyleJson {
         weight: style.weight,
         italic: style.italic,
         fill: style.fill,
+        emphasized: style.emphasized,
         first: baseline(style.first),
         last: baseline(style.last),
         pitch: style.pitch,

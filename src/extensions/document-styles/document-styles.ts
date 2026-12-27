@@ -8,11 +8,11 @@ import { DocumentFonts } from './window/document-fonts';
 
 /**
  * The Visual editor's text as the compiled document sets it: font, size, weight, color, line height and the space
- * between paragraphs, so a `#show heading: ..` or a template's font shows where one writes.
+ * between paragraphs, the grounds and frames of blocks, the fills and lines of tables, so a `#show heading: ..` or a template's font shows where one writes.
  *
  * It is measured on the compiled pages, not read from the `#set` and `#show` rules: whatever makes the text look so
- * (a template, a package) is in it. An approximation, as the browser breaks lines on its own; pages, columns, tables'
- * lines and the grounds of blocks are not shown. While the document has errors, the last styles stay.
+ * (a template, a package) is in it. An approximation, as the browser breaks lines on its own; pages and columns
+ * are not shown. While the document has errors, the last styles stay.
  *
  * On as the setting `documentStyles.show` says, else as this viewer chose last, else on. The command
  * `documentStyles.toggle` (a button in the Visual editor's toolbar, "Document styles" in the View menu) switches it.
@@ -44,7 +44,7 @@ export function documentStyles(): Extension {
               const path = project.pathOf(document);
               const set = path ? await preview.textStyles(path, ranges, document.text) : null;
               if (set) fonts.add(set.fonts);
-              return set && set.styles;
+              return set;
             },
             onDidChange: changed.event,
           }),

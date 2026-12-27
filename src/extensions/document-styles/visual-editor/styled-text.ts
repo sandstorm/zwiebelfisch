@@ -6,12 +6,14 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { Disposable } from '../../../core/disposable/disposable';
 import type { Event } from '../../../core/event-emitter/event-emitter';
 import { SourceOffset, SourceRange } from '../../../core/typst-document/typst-document';
-import type { TextStyle } from '../../../core/typst-engine/typst-engine';
+import type { TextGround, TextStyle } from '../../../core/typst-engine/typst-engine';
 import { posToSource } from '../../../hosts/visual-editor/typst-conversion/typst-conversion';
 import { documentLooks, type Looks, type TextBlock } from '../model/looks';
+import { groundDecorations } from './drawn-grounds';
 
 /**
- * Shows every textblock but code as `source` says the document sets it: asked again whenever that may have changed, and
+ * Shows every textblock but code as `source` says the document sets it, and what stands behind it on the block or table
+ * cell around: asked again whenever that may have changed, and
  * drawn anew only where it did. The text and its Typst stay as they are.
  *
  * Between two compiles the styles follow the edits; a block just made looks as the last one of its kind.
@@ -37,8 +39,8 @@ export function styledText(source: StyleSource): Extension {
 export interface StyleSource {
   /** Whether the text is shown in the document's styles; off: in the editor's own. */
   shown(): boolean;
-  /** How the text of each of `ranges` is set; null when that is not known now (the text was edited since). */
-  styles(ranges: readonly SourceRange[]): Promise<readonly (TextStyle | null)[] | null>;
+  /** How the text of each of `ranges` is set and what it stands on; null when that is not known now (edited since). */
+  styles(ranges: readonly SourceRange[]): Promise<{ readonly styles: readonly (TextStyle | null)[]; readonly grounds: readonly (TextGround | null)[] } | null>;
   /** The styles may have changed, or `shown` did. */
   readonly onDidChange: Event<void>;
 }
@@ -81,11 +83,17 @@ class StyleUpdates {
     if (request !== this.#request) return;
     const { doc } = this.view.state;
     const blocks = textBlocks(doc);
-    const styles = await this.source.styles(blocks.map(({ range }) => range));
+    const measured = await this.source.styles(blocks.map(({ range }) => range));
     // edited meanwhile: the compile of the edit asks again
-    if (request !== this.#request || !styles || this.view.state.doc !== doc) return;
-    const looks = documentLooks(blocks, styles);
-    this.#show(looks && { looks, decorations: DecorationSet.create(doc, blocks.map((block, i) => decoration(block, looks.blocks[i]))) });
+    if (request !== this.#request || !measured || this.view.state.doc !== doc) return;
+    const { styles, grounds } = measured;
+    const looks = documentLooks(blocks, styles, grounds);
+    if (!looks) {
+      this.#show(null);
+      return;
+    }
+    const texts = blocks.map(({ pos }, i) => ({ pos, ground: grounds[i], size: styles[i]?.size ?? 10, below: looks.below[i] }));
+    this.#show({ looks, decorations: DecorationSet.create(doc, [...blocks.map((block, i) => decoration(block, looks.blocks[i])), ...groundDecorations(doc, texts)]) });
   }
 
   #show(styled: Styled | null): void {

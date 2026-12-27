@@ -64,6 +64,18 @@ First paragraph.
 Second paragraph.
 `;
 
+const GROUNDS = `/// @style block Note
+#let note(it) = block(fill: rgb("#eeeeff"), inset: 10pt, it)
+
+#note[
+  One.
+
+  Two.
+]
+
+#table(columns: 2, fill: (_, y) => if y == 0 { navy }, [*Head*], [*B*], [Cell], [D])
+`;
+
 let engine: TypstEngine;
 beforeAll(async () => {
   const file = (path: string) => new Uint8Array(readFileSync(`src/core/typst-engine/${path}`));
@@ -71,11 +83,11 @@ beforeAll(async () => {
   for (const face of ['Regular', 'Bold']) engine.addFont(file(`fonts.gen/LibertinusSerif-${face}.otf`));
 });
 
-function setup(settings: Record<string, unknown> = {}) {
+function setup(settings: Record<string, unknown> = {}, main = MAIN) {
   const host = document.body.appendChild(document.createElement('div'));
-  const editor = createEditor(host, { files: { '/main.typ': MAIN }, settings });
+  const editor = createEditor(host, { files: { '/main.typ': main }, settings });
   let compiled = '';
-  preview.textStyles = async (path, ranges, text) => (text === compiled ? { styles: engine.textStyles(path, ranges), fonts: [] } : null);
+  preview.textStyles = async (path, ranges, text) => (text === compiled ? { styles: engine.textStyles(path, ranges), grounds: engine.textGrounds(path, ranges), fonts: [] } : null);
   const compile = async () => {
     compiled = editor.files['/main.typ'] as string;
     engine.setSource('/main.typ', compiled);
@@ -123,6 +135,17 @@ describe('document styles in the Visual editor', () => {
     expect(block('New').style.fontSize).toBe('1em');
     root.editor.commands.setNode('heading', { level: 1 });
     expect(block('New').style.fontSize).toBe('2.5em');
+  });
+
+  it('draws the ground of a styled block on the block, and the fills and lines of a table on its cells', async () => {
+    const { compile, root, editor } = setup({}, GROUNDS);
+    await compile();
+    const note = root.querySelector<HTMLElement>('.zwf-styles__block')!;
+    expect(note.getAttribute('style')).toContain('padding:');
+    expect(note.querySelector('p')!.getAttribute('style')).not.toContain('padding');
+    const cells = [...root.querySelectorAll<HTMLElement>('td, th')];
+    expect(cells.map((cell) => cell.style.getPropertyValue('--zwf-document-styles-ground') !== '')).toEqual([true, true, false, false]);
+    expect(editor.files['/main.typ']).toBe(GROUNDS);
   });
 
   it('shows the text as before when switched off, by the toolbar or the setting', async () => {

@@ -114,7 +114,7 @@ async function engineThread(session: Session, request: Exclude<Request, { type: 
     case 'boxes':
       return { id: request.id, type: 'boxes', boxes: engine.boxesForRanges(request.path, request.ranges as never) };
     case 'textStyles':
-      return { id: request.id, type: 'textStyles', styles: engine.textStyles(request.path, request.ranges as never), projectFonts: engine.projectFonts() };
+      return { id: request.id, type: 'textStyles', styles: engine.textStyles(request.path, request.ranges as never), grounds: engine.textGrounds(request.path, request.ranges as never), projectFonts: engine.projectFonts() };
     case 'cursor':
       return { id: request.id, type: 'cursor', positions: engine.jumpFromCursor(request.path, request.offset as never) };
     default:

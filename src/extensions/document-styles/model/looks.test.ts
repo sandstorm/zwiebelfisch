@@ -5,7 +5,7 @@ import { documentLooks, type TextBlock } from './looks';
 
 const at = (page: number, y: number) => ({ page: PageIndex.of(page), y: Pt.of(y) });
 const style = (size: number, y: number, more: Partial<TextStyle> = {}): TextStyle => ({
-  family: 'Inter', size: Pt.of(size), weight: 400, italic: false, fill: '#000000', first: at(0, y), last: at(0, y), pitch: null, ...more,
+  family: 'Inter', size: Pt.of(size), weight: 400, italic: false, fill: '#000000', emphasized: false, first: at(0, y), last: at(0, y), pitch: null, ...more,
 });
 const block = (kind: string, follows = true, length = 10): TextBlock => ({ kind, follows, length });
 const HEADING = 'doc/heading1';

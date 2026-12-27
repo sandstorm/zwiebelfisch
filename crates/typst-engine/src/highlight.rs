@@ -157,14 +157,14 @@ fn is_grouping(elem: &Content) -> bool {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Rect {
-    min: Point,
-    max: Point,
+pub struct Rect {
+    pub min: Point,
+    pub max: Point,
 }
 
 impl Rect {
     /// The axis-aligned bounds of the local rectangle `min..max` under `ts`.
-    fn transformed(ts: Transform, min: Point, max: Point) -> Rect {
+    pub fn transformed(ts: Transform, min: Point, max: Point) -> Rect {
         let corners = [min, Point::new(max.x, min.y), Point::new(min.x, max.y), max].map(|p| p.transform(ts));
         let (mut lo, mut hi) = (corners[0], corners[0]);
         for c in &corners[1..] {
@@ -197,7 +197,7 @@ impl Rect {
 }
 
 /// Each glyph's span and offset in it, with its page-space box (advance width × ascender..descender).
-fn glyph_rects(ts: Transform, pos: Point, text: &TextItem) -> Vec<((Span, u16), Rect)> {
+pub fn glyph_rects(ts: Transform, pos: Point, text: &TextItem) -> Vec<((Span, u16), Rect)> {
     let metrics = text.font.metrics();
     let top = pos.y - metrics.ascender.at(text.size);
     let bottom = pos.y - metrics.descender.at(text.size);

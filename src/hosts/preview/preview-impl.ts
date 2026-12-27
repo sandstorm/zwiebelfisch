@@ -177,7 +177,7 @@ export class Preview implements PreviewContributions {
     const response = await this.engine.request({ type: 'textStyles', path, ranges: [...ranges] });
     if (response.type !== 'textStyles') return null;
     const families = new Set(response.styles.flatMap((style) => (style ? [style.family] : [])));
-    return { styles: response.styles, fonts: documentFonts(families, response.projectFonts, files) };
+    return { styles: response.styles, grounds: response.grounds, fonts: documentFonts(families, response.projectFonts, files) };
   }
 
   /**

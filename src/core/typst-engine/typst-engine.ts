@@ -72,10 +72,12 @@ export interface TypstEngine {
   boxesForRanges(path: string, ranges: readonly SourceRange[]): PageRect[];
   /**
    * How the text of each of the source ranges of `path` (ascending, not overlapping) is set in the last compiled
-   * document: as most of its text is; null where none is drawn. Text with markup of its own (strong, emphasis, raw,
-   * math) does not count, nor do copies in an outline or a page's header or footer. Empty without a document.
+   * document: as most of its text is; null where none is drawn. Raw text and math do not count, strong and emphasized
+   * text only where there is no other, copies in an outline or a page's header or footer never. Empty without a document.
    */
   textStyles(path: string, ranges: readonly SourceRange[]): (TextStyle | null)[];
+  /** What the text of each of the ranges (as for `textStyles`) stands on and between; null where none is drawn. */
+  textGrounds(path: string, ranges: readonly SourceRange[]): (TextGround | null)[];
   /** The faces of the project's font files (see `setBinary`). */
   projectFonts(): ProjectFont[];
   /**
@@ -265,6 +267,8 @@ export interface TextStyle {
   readonly italic: boolean;
   /** `#rrggbb` or `#rrggbbaa`; null for a gradient or tiling. */
   readonly fill: string | null;
+  /** Whether all of the text is strong or emphasized: `weight` and `italic` say how that looks. */
+  readonly emphasized: boolean;
   /** The baselines of the first and the last line. */
   readonly first: Baseline;
   readonly last: Baseline;
@@ -276,6 +280,47 @@ export interface TextStyle {
 export interface Baseline {
   readonly page: PageIndex;
   readonly y: Pt;
+}
+
+/** What a text stands on and between, on the first page it is drawn on: `TypstEngine.textGrounds`. */
+export interface TextGround {
+  readonly page: PageIndex;
+  /** Around the text itself. */
+  readonly text: Bounds;
+  /** The smallest filled or framed area around all of it (a callout, a table cell with a fill); not the page's own. */
+  readonly area: Area | null;
+  /** The lines nearest to it, whatever they belong to. */
+  readonly lines: Sides<Line>;
+}
+
+export interface Bounds {
+  readonly left: Pt;
+  readonly top: Pt;
+  readonly right: Pt;
+  readonly bottom: Pt;
+}
+
+export interface Area {
+  readonly bounds: Bounds;
+  /** `#rrggbb` or `#rrggbbaa`; null for a frame only, a gradient or a tiling. */
+  readonly fill: string | null;
+  readonly frame: Sides<Line>;
+  readonly rounded: boolean;
+}
+
+/** Something at each side; null: nothing there. */
+export interface Sides<T> {
+  readonly top: T | null;
+  readonly right: T | null;
+  readonly bottom: T | null;
+  readonly left: T | null;
+}
+
+/** A horizontal or vertical line at `at` (its y or x). */
+export interface Line {
+  readonly at: Pt;
+  readonly width: Pt;
+  readonly color: string;
 }
 
 /** A face of a font file of the project. */
@@ -356,6 +401,7 @@ export async function createEngine(wasm: InitInput | Promise<InitInput>): Promis
     jumpFromCursor: (path, offset) => JSON.parse(call(() => engine.jumpFromCursor(path, offset))),
     boxesForRanges: (path, ranges) => JSON.parse(call(() => engine.boxesForRanges(path, flat(ranges)))),
     textStyles: (path, ranges) => JSON.parse(call(() => engine.textStyles(path, flat(ranges)))),
+    textGrounds: (path, ranges) => JSON.parse(call(() => engine.textGrounds(path, flat(ranges)))),
     projectFonts: () => JSON.parse(call(() => engine.projectFonts())),
     get memoryInUse() {
       return memory.buffer.byteLength;

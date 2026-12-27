@@ -185,11 +185,11 @@ describe('Preview page overlays and boxesFor', () => {
     const style = { family: 'Mine', size: 10, weight: 400, italic: false, fill: '#000000', first: { page: 0, y: 1 }, last: { page: 0, y: 1 }, pitch: null };
     engine.answer = (body) =>
       (body as EngineRequest).type === 'textStyles'
-        ? { type: 'textStyles', styles: [style, null], projectFonts: [{ path: '/mine.ttf', family: 'Mine', weight: 400, italic: false }, { path: '/other.ttf', family: 'Other', weight: 400, italic: false }] }
+        ? { type: 'textStyles', styles: [style, null], grounds: [null, null], projectFonts: [{ path: '/mine.ttf', family: 'Mine', weight: 400, italic: false }, { path: '/other.ttf', family: 'Other', weight: 400, italic: false }] }
         : compileAnswer(body);
     const data = new Uint8Array([1]);
     preview.update({ '/main.typ': 'Hello world', '/mine.ttf': data, '/other.ttf': data }, '/main.typ');
-    expect(await preview.textStyles(path, [range(0, 5), range(6, 11)], 'Hello world')).toEqual({ styles: [style, null], fonts: [{ family: 'Mine', weight: 400, italic: false, source: data }] });
+    expect(await preview.textStyles(path, [range(0, 5), range(6, 11)], 'Hello world')).toEqual({ styles: [style, null], grounds: [null, null], fonts: [{ family: 'Mine', weight: 400, italic: false, source: data }] });
     expect(await preview.textStyles(path, [range(0, 5)], 'Edited since')).toBeNull();
   });
 });

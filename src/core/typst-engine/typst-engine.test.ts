@@ -227,7 +227,37 @@ describe('TypstEngine', () => {
     it('takes the look of the text around markup, however much is marked up', () => {
       const [mixed, strong] = stylesOf('a *much longer strong text* b\n\n*all strong*', 'a *much longer strong text* b', '*all strong*');
       expect(mixed).toMatchObject({ weight: 400 });
-      expect(strong).toBeNull();
+      expect(mixed!.emphasized).toBe(false);
+      expect(strong).toMatchObject({ weight: 700, emphasized: true });
+    });
+
+    describe('textGrounds', () => {
+      const groundsOf = (source: string, ...texts: string[]) => {
+        stylesOf(source);
+        return engine.textGrounds('/main.typ', texts.map((text) => SourceRange.of({ from: source.lastIndexOf(text), to: source.lastIndexOf(text) + text.length })));
+      };
+
+      it('tells the area around a text: its fill, frame and corners, also with a line at one side only', () => {
+        const callout = '#let note(it) = block(fill: rgb("#eeeeff"), stroke: (left: 3pt + rgb("#0000ff")), inset: 10pt, it)\n#note[Inside #highlight[here]]\n\nOutside';
+        const [inside, outside] = groundsOf(callout, 'Inside #highlight[here]', 'Outside');
+        expect(inside!.area).toMatchObject({ fill: '#eeeeff', frame: { left: { width: 3, color: '#0000ff' }, top: null, right: null } });
+        expect(inside!.text.left - inside!.area!.bounds.left).toBeCloseTo(10, 0);
+        expect(outside!.area).toBeNull();
+        const [round] = groundsOf('#block(stroke: 1pt + red, radius: 4pt, inset: 5pt)[Round]', 'Round');
+        expect(round!.area).toMatchObject({ fill: null, rounded: true });
+      });
+
+      it('leaves out what covers the whole page', () => {
+        expect(groundsOf('#set page(background: rect(width: 100%, height: 100%, fill: aqua))\n#place(top + left, dx: -2.5cm, dy: -2.5cm, rect(width: 21cm, height: 29.7cm, fill: aqua))\nText', 'Text')[0]!.area).toBeNull();
+      });
+
+      it('tells the fill of a table\'s cell and the lines around it', () => {
+        const [head, cell] = groundsOf('#table(columns: 2, stroke: none, fill: (_, y) => if y == 0 { navy }, table.header([Head], [B]), table.hline(stroke: 2pt), [Cell], [D])', 'Head', 'Cell');
+        expect(head!.area!.fill).toBe('#001f3f');
+        expect(head!.lines.bottom).toMatchObject({ width: 2 });
+        expect(cell!.area).toBeNull();
+        expect(cell!.lines).toMatchObject({ top: { width: 2 }, left: null, bottom: null });
+      });
     });
 
     it('does not count copies of a heading in the outline and the page header', () => {
