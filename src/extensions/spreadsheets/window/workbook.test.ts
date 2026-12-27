@@ -10,7 +10,7 @@ vi.mock('@ironcalc/workbook', () => ({
   init: ironCalc.init,
   IronCalc: () => null,
   Model: class {
-    static from_bytes = () => ironCalc.model;
+    static fromBytes = () => ironCalc.model;
     toBytes = () => new Uint8Array([1]);
     getWorksheetsProperties = () => [{ name: 'Sheet1' }];
     free() {}

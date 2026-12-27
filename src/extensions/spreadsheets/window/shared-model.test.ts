@@ -35,7 +35,7 @@ function user(diffs: readonly Uint8Array[] = [], clientID?: number) {
       list.delete(0, list.length);
     },
   };
-  const shared = new SharedModel(edits as unknown as SharedEdits, (bytes) => Model.from_bytes(bytes, 'en'));
+  const shared = new SharedModel(edits as unknown as SharedEdits, (bytes) => Model.fromBytes(bytes, 'en'));
   const type = (row: number, text: string) => (shared.model.setUserInput(0, row, 1, text), shared.push());
   return { ydoc, edits, shared, type, column: () => columnOf(shared.model) };
 }
@@ -45,6 +45,12 @@ function sync(...users: ReturnType<typeof user>[]): void {
   for (const { shared } of users) shared.push();
   for (const { ydoc } of users) for (const other of users) if (other.ydoc !== ydoc) Y.applyUpdate(other.ydoc, Y.encodeStateAsUpdate(ydoc));
   for (const { shared } of users) shared.pull();
+}
+
+/** Expects that all have the same spreadsheet, and that whoever opens it now has it, too. */
+function expectSame(users: ReturnType<typeof user>[], when: string): void {
+  const [first, ...others] = [...users, user(users[0].edits.diffs)].map(({ shared }) => everythingIn(shared.model));
+  for (const other of others) expect(other, when).toEqual(first);
 }
 
 /** The first column as shown, up to its last cell in use. */
@@ -62,9 +68,9 @@ function randomNumbers(seed: number): (n: number) => number {
 }
 
 /**
- * One edit of any kind the UI has; one that is not possible (deleting the last sheet) is none. Without undo and filling:
- * IronCalc 0.8.4 now and then does something else for the same diffs there (the formulas an undo brings back after rows
- * were deleted or moved, the number format of filled cells), also with one user and no concurrency.
+ * One edit of any kind the UI has; one that is not possible (deleting the last sheet) is none. Without filling: in
+ * IronCalc 0.9.1 who fills sees another number format than those who apply the diff, if the formula's cells have one.
+ * Without undo, which works on the places as they were (`undoAtRandom`).
  */
 function editAtRandom(model: Model, random: (n: number) => number): void {
   const sheet = random(model.getWorksheetsProperties().length);
@@ -96,10 +102,22 @@ function editAtRandom(model: Model, random: (n: number) => number): void {
     () => model.renameSheet(sheet, `Name${random(5)}`),
     () => model.newDefinedName(`name${random(5)}`, null, `Sheet1!$A$${row}`),
   ];
+  attempt(edits[random(edits.length)]);
+}
+
+/** Undoes an edit just made, and maybe redoes it: IronCalc undoes at the same place, also if others moved the cells since. */
+function undoAtRandom(model: Model, random: (n: number) => number): void {
+  editAtRandom(model, random);
+  attempt(() => model.undo());
+  if (random(2) === 0) attempt(() => model.redo());
+}
+
+/** Runs an edit that may be impossible: the UI shows the message then, or does not offer it. */
+function attempt(edit: () => void): void {
   try {
-    edits[random(edits.length)]();
+    edit();
   } catch {
-    // the UI shows the message, or does not offer the edit
+    // none
   }
 }
 
@@ -158,9 +176,16 @@ describe('SharedModel', () => {
     const users = [1, 2, 3].map(() => user([], 1 + random(1e9)));
     for (let step = 1; step <= 60; step++) {
       const { shared, ydoc } = users[random(users.length)];
+      if (random(5) === 0) {
+        sync(...users);
+        undoAtRandom(shared.model, random);
+        sync(...users);
+      }
       editAtRandom(shared.model, random);
       // each on its own, as the UI does: of several sent together, the others lose those after one that fails
       shared.push();
+      // as the UI does, here after a crash
+      if (shared.isOutOfOrder) shared.pull();
       // now and then one gets what another one has, or all have everything
       const other = users[random(users.length)];
       if (random(3) === 0 && other.ydoc !== ydoc) {
@@ -169,12 +194,20 @@ describe('SharedModel', () => {
       }
       if (step % 20 > 0) continue;
       sync(...users);
-      const [a, b, c] = users.map(({ shared: { model } }) => everythingIn(model));
-      expect(b, `step ${step}`).toEqual(a);
-      expect(c, `step ${step}`).toEqual(a);
-      // who opens it now has the same, too
-      expect(everythingIn(user(users[0].edits.diffs).shared.model), `opened after step ${step}`).toEqual(a);
+      expectSame(users, `step ${step}`);
     }
+  });
+
+  it('has the same formulas for all after an undo that brings back a deleted row', () => {
+    const [a, b] = [user(), user()];
+    const formulas = (model: Model) => Array.from({ length: 12 }, (_, i) => model.getCellContent(0, i + 1, 4));
+    for (let row = 1; row <= 12; row++) a.shared.model.setUserInput(0, row, 3, `=A${row}+${row}`);
+    a.shared.model.insertColumns(0, 2, 1);
+    a.shared.model.deleteRows(0, 5, 1);
+    a.shared.model.undo();
+    sync(a, b);
+    expect(formulas(a.shared.model)[4]).toBe('=A5+5');
+    expect(formulas(b.shared.model)).toEqual(formulas(a.shared.model));
   });
 
   it('keeps the cells selected when it is built anew', () => {

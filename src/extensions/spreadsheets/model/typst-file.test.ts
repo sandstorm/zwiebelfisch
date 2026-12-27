@@ -25,6 +25,13 @@ function style(model: Model, address: string, path: string, value: string): void
   model.updateRangeStyle({ sheet: 0, row: Number(row), column: column.charCodeAt(0) - 64, width: 1, height: 1 }, path, value);
 }
 
+it('IronCalc opens the spreadsheets saved before: if not, an update of it changed the file format, and users could open none of theirs', () => {
+  for (const path of ['demo/examples/simple/data/budget.ic', 'docs/data/budget.ic', 'docs/data/runs.ic']) {
+    const model = Model.fromBytes(readFileSync(path), 'en');
+    expect(spreadsheetTypst(model, path.replace(/.*\//, '')), path).toBe(readFileSync(`${path}.gen.typ`, 'utf8'));
+  }
+});
+
 describe('spreadsheetTypst', () => {
   it('says where it comes from and how to use it', () => {
     const source = spreadsheetTypst(workbook(), 'budget.ic');

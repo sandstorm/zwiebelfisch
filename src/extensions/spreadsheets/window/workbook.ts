@@ -63,7 +63,7 @@ class Workbook implements MountedWorkbook {
   ) {
     const { file, fileName, join } = options;
     this.edits = join(IRONCALC_FORMAT) ?? editedAlone(file);
-    this.shared = new SharedModel(this.edits, (bytes) => (bytes.length > 0 ? Model.from_bytes(bytes, 'en') : newModel(fileName)));
+    this.shared = new SharedModel(this.edits, (bytes) => (bytes.length > 0 ? Model.fromBytes(bytes, 'en') : newModel(fileName)));
     this.selections = new OtherSelections(container, () => this.shared.model, () => this.edits.others);
     this.root = createRoot(container);
     const scheme = followColorScheme(container, () => redrawGrid(container));
@@ -204,7 +204,7 @@ const EDIT_EVENTS = ['keyup', 'pointerup', 'paste', 'cut', 'drop', 'change', 'fo
 const MOVE_EVENTS = ['scroll', 'keydown', 'pointermove'];
 
 /** IronCalc's version (package.json): its files and diffs may not be readable by another one. */
-export const IRONCALC_FORMAT = '0.8.4';
+export const IRONCALC_FORMAT = '0.9.1';
 
 /** What an edit produced: the file's new bytes and its Typst file (see `spreadsheetTypst`). */
 export interface WorkbookEdit {
