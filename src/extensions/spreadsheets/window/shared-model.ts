@@ -14,6 +14,8 @@ export class SharedModel {
   private start: Uint8Array;
   /** The diffs that are in the model, in the order they were applied. */
   private applied: Uint8Array[] = [];
+  /** IronCalc crashed on an edit made here: `model` cannot be used any more, not even be read. */
+  private hasCrashed = false;
 
   constructor(
     private readonly shared: SharedEdits,
@@ -30,54 +32,96 @@ export class SharedModel {
 
   /** Sends what was edited here since the last call; whether there was anything. */
   push(): boolean {
-    const diffs = takeDiffs(this.model);
+    const diffs = this.hasCrashed ? null : this.takeOwn();
     if (!diffs) return false;
     this.applied.push(diffs);
     this.shared.append(diffs);
     return true;
   }
 
+  private takeOwn(): Uint8Array | null {
+    try {
+      return takeDiffs(this.model);
+    } catch (error) {
+      console.error('spreadsheet: IronCalc crashed on an edit, which is lost:', error);
+      this.hasCrashed = true;
+      return null;
+    }
+  }
+
   /** Whether `pull` would build the model anew. */
   get isOutOfOrder(): boolean {
     const { diffs, start } = this.shared;
-    return !isSame(start, this.start) || this.applied.some((diff, i) => !diffs[i] || !isSame(diff, diffs[i]));
+    return this.hasCrashed || !isSame(start, this.start) || this.applied.some((diff, i) => !diffs[i] || !isSame(diff, diffs[i]));
   }
 
   /** Takes the others' edits; true: `model` is a new one, with the old one's sheet, selection and scroll position. */
   pull(): boolean {
     this.push();
-    if (!this.isOutOfOrder) {
-      for (const diffs of this.shared.diffs.slice(this.applied.length)) this.apply(this.model, diffs);
-      return false;
+    const view = this.hasCrashed ? null : viewOf(this.model);
+    const isKept = !this.isOutOfOrder && this.applyAdded();
+    if (!isKept) {
+      this.start = this.shared.start;
+      this.model = this.build();
     }
-    const old = this.model;
-    this.start = this.shared.start;
-    this.applied = [];
-    this.model = this.build();
-    showAs(old, this.model);
-    return true;
+    show(this.model, view, !isKept);
+    return !isKept;
   }
 
+  /** Applies the edits that came in after all in the model; false: IronCalc crashed. */
+  private applyAdded(): boolean {
+    const added = this.shared.diffs.slice(this.applied.length);
+    this.applied.push(...added);
+    return added.every((diffs) => apply(this.model, diffs));
+  }
+
+  /**
+   * The model of the file with all edits. One that IronCalc crashes on is left out, or nobody could open the
+   * spreadsheet any more; it crashes for everyone alike.
+   */
   private build(): Model {
+    this.applied = [...this.shared.diffs];
+    this.hasCrashed = false;
     const model = this.open(this.start);
-    model.pauseEvaluation();
-    for (const diffs of this.shared.diffs) this.apply(model, diffs);
+    if (applyAll(model, this.applied)) return model;
+    const crashing = new Set<number>();
+    for (;;) {
+      const next = this.open(this.start);
+      const crashed = this.applied.findIndex((diffs, i) => !crashing.has(i) && !apply(next, diffs));
+      if (crashed < 0) {
+        next.flushSendQueue();
+        return next;
+      }
+      crashing.add(crashed);
+    }
+  }
+}
+
+/** Applies all edits, calculating only once; false: IronCalc crashed on one or on the calculation. */
+function applyAll(model: Model, edits: readonly Uint8Array[]): boolean {
+  model.pauseEvaluation();
+  if (!edits.every((diffs) => apply(model, diffs))) return false;
+  try {
     model.resumeEvaluation();
     model.evaluate();
-    // opening may have queued something: nothing of it is an edit
-    model.flushSendQueue();
-    return model;
+  } catch {
+    return false;
   }
+  // opening may have queued something: nothing of it is an edit
+  model.flushSendQueue();
+  return true;
+}
 
-  private apply(model: Model, diffs: Uint8Array): void {
-    this.applied.push(diffs);
-    try {
-      model.applyExternalDiffs(diffs);
-    } catch (error) {
-      // an edit of a sheet someone deleted at the same time: it fails for everyone alike
-      console.warn('spreadsheet: an edit could not be applied:', error);
-    }
+/** Applies someone's edit; false: IronCalc crashed on it, and `model` cannot be used any more. */
+function apply(model: Model, diffs: Uint8Array): boolean {
+  try {
+    model.applyExternalDiffs(diffs);
+  } catch (error) {
+    // else an edit of, say, a sheet someone deleted at the same time: it fails for everyone alike
+    console.warn('spreadsheet: an edit could not be applied:', error);
+    return !(error instanceof WebAssembly.RuntimeError);
   }
+  return true;
 }
 
 /**
@@ -89,21 +133,32 @@ export function takeDiffs(model: Model): Uint8Array | null {
   return diffs.length > 1 ? diffs : null;
 }
 
-/** The id of the sheet `model` shows (its index changes as others move and delete sheets). */
+/** The id of the sheet `model` shows (its index changes as others move and delete sheets); -1: of none, after an undo removed it. */
 export function shownSheet(model: Model): number {
-  return model.getWorksheetsProperties()[model.getSelectedSheet()].sheet_id;
+  return model.getWorksheetsProperties()[model.getSelectedSheet()]?.sheet_id ?? -1;
 }
 
-/** Shows in `model` what `old` shows, as far as it is still there. */
-function showAs(old: Model, model: Model): void {
-  const id = shownSheet(old);
-  const sheet = model.getWorksheetsProperties().findIndex(({ sheet_id }) => sheet_id === id);
-  if (sheet < 0) return;
-  const { row, column, range, top_row, left_column } = old.getSelectedView();
-  model.setSelectedSheet(sheet);
-  model.setSelectedCell(row, column);
-  model.setSelectedRange(...range);
-  model.setTopLeftVisibleCell(top_row, left_column);
+/** What a model shows: the sheet's id, the cells selected, the scroll position. */
+interface View extends ReturnType<Model['getSelectedView']> {
+  readonly id: number;
+}
+
+function viewOf(model: Model): View | null {
+  const id = shownSheet(model);
+  return id < 0 ? null : { ...model.getSelectedView(), id };
+}
+
+/**
+ * Shows in `model` the sheet of `view`, which others may have moved, or the first one if they deleted it (IronCalc
+ * would go on with an index that may be of no sheet); in a new model (`isNew`) also what was selected there.
+ */
+function show(model: Model, view: View | null, isNew: boolean): void {
+  const sheet = model.getWorksheetsProperties().findIndex(({ sheet_id }) => sheet_id === view?.id);
+  if (Math.max(sheet, 0) !== model.getSelectedSheet()) model.setSelectedSheet(Math.max(sheet, 0));
+  if (!view || sheet < 0 || !isNew) return;
+  model.setSelectedCell(view.row, view.column);
+  model.setSelectedRange(...view.range);
+  model.setTopLeftVisibleCell(view.top_row, view.left_column);
 }
 
 function isSame(a: Uint8Array, b: Uint8Array): boolean {

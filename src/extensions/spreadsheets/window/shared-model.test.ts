@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import initIronCalc, { Model } from '@ironcalc/wasm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import type { SharedEdits } from '../spreadsheets-api';
 import { SharedModel } from './shared-model';
@@ -19,8 +19,9 @@ beforeAll(async () => {
 });
 
 /** Someone who has the spreadsheet open; what they edit reaches the others with `sync`. */
-function user(diffs: readonly Uint8Array[] = []) {
+function user(diffs: readonly Uint8Array[] = [], clientID?: number) {
   const ydoc = new Y.Doc();
+  if (clientID) ydoc.clientID = clientID;
   const list = ydoc.getArray<Uint8Array>('diffs');
   list.push([...diffs]);
   const edits = {
@@ -51,6 +52,77 @@ function columnOf(model: Model): string {
   return Array.from({ length: 9 }, (_, i) => model.getFormattedCellValue(0, i + 1, 1)).join(' ').trimEnd();
 }
 
+/** Numbers from 0 to below `n`, the same ones for the same `seed`. */
+function randomNumbers(seed: number): (n: number) => number {
+  let state = seed * 7919;
+  return (n) => {
+    state = (state * 48271) % 2147483647;
+    return Math.floor((state / 2147483647) * n);
+  };
+}
+
+/**
+ * One edit of any kind the UI has; one that is not possible (deleting the last sheet) is none. Without undo and filling:
+ * IronCalc 0.8.4 now and then does something else for the same diffs there (the formulas an undo brings back after rows
+ * were deleted or moved, the number format of filled cells), also with one user and no concurrency.
+ */
+function editAtRandom(model: Model, random: (n: number) => number): void {
+  const sheet = random(model.getWorksheetsProperties().length);
+  const [row, column, count] = [1 + random(8), 1 + random(5), 1 + random(2)];
+  const area = { sheet, row, column, width: 1 + random(3), height: 1 + random(3) };
+  const cell = `${'ABCDE'[random(5)]}${1 + random(8)}`;
+  const type = (text: string) => model.setUserInput(sheet, row, column, text);
+  const edits: (() => void)[] = [
+    () => type(String(random(100))),
+    () => type(['text', '12.5%', 'TRUE', '2026-12-27', ''][random(5)]),
+    () => type(`=${cell}+1`),
+    () => type(`=SUM(A1:${cell})`),
+    () => type(`=Sheet1!${cell}*2`),
+    () => model.insertRows(sheet, row, count),
+    () => model.deleteRows(sheet, row, count),
+    () => model.insertColumns(sheet, column, count),
+    () => model.deleteColumns(sheet, column, count),
+    () => model.moveRows(sheet, row, 1, 1),
+    () => model.moveColumns(sheet, column, 1, 1),
+    () => model.updateRangeStyle(area, 'font.b', String(random(2) === 0)),
+    () => model.updateRangeStyle(area, 'num_fmt', '0.00'),
+    () => model.rangeClearContents(sheet, row, column, row + 1, column + 1),
+    () => model.rangeClearAll(sheet, row, column, row + 1, column + 1),
+    () => model.setColumnsWidth(sheet, column, column, 50 + random(100)),
+    () => model.setRowsHeight(sheet, row, row, 20 + random(50)),
+    () => model.setFrozenRowsCount(sheet, random(3)),
+    () => model.newSheet(),
+    () => model.deleteSheet(sheet),
+    () => model.renameSheet(sheet, `Name${random(5)}`),
+    () => model.newDefinedName(`name${random(5)}`, null, `Sheet1!$A$${row}`),
+  ];
+  try {
+    edits[random(edits.length)]();
+  } catch {
+    // the UI shows the message, or does not offer the edit
+  }
+}
+
+/** All that is edited: the sheets, their cells (what was typed, the value, the style), sizes, names. */
+function everythingIn(model: Model): unknown {
+  const upTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  return {
+    names: model.getDefinedNameList(),
+    sheets: model.getWorksheetsProperties().map((properties, sheet) => ({
+      properties,
+      frozen: model.getFrozenRowsCount(sheet),
+      widths: upTo(9).map((column) => model.getColumnWidth(sheet, column)),
+      heights: upTo(16).map((row) => model.getRowHeight(sheet, row)),
+      cells: upTo(16).map((row) =>
+        upTo(9).map((column) => [model.getCellContent(sheet, row, column), model.getFormattedCellValue(sheet, row, column), JSON.stringify(model.getCellStyle(sheet, row, column))].join(' ')),
+      ),
+    })),
+  };
+}
+
+/** More of them find rarer cases: `ZWF_RANDOM_RUNS=1000 pnpm exec vitest run shared-model`. */
+const RANDOM_RUNS = Number(process.env.ZWF_RANDOM_RUNS ?? 25);
+
 describe('SharedModel', () => {
   it("shows the others' edits, calculated anew, and undoes only one's own", () => {
     const [a, b] = [user(), user()];
@@ -80,26 +152,28 @@ describe('SharedModel', () => {
     expect(b.column()).toBe(a.column());
   });
 
-  it('converges whatever is edited at the same time', () => {
-    let seed = 7;
-    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
-    const users = [user(), user(), user()];
-    const edits: ((model: Model) => void)[] = [
-      (model) => model.setUserInput(0, 1 + random(6), 1, String(random(100))),
-      (model) => model.setUserInput(0, 1 + random(6), 1, `=B${1 + random(6)}+1`),
-      (model) => model.insertRows(0, 1 + random(4), 1),
-      (model) => model.deleteRows(0, 1 + random(4), 1),
-      (model) => model.updateRangeStyle({ sheet: 0, row: 1 + random(4), column: 1, width: 2, height: 1 }, 'font.b', 'true'),
-      (model) => model.undo(),
-    ];
-    for (let round = 0; round < 40; round++) {
-      for (const { shared } of users) {
-        for (let i = random(4); i > 0; i--) edits[random(edits.length)](shared.model);
-        shared.push();
+  it.each(Array.from({ length: RANDOM_RUNS }, (_, i) => i + 1))('is the same for all whatever is edited, with edits on the way for a while (random run %i)', (seed) => {
+    const random = randomNumbers(seed);
+    // Yjs orders edits at the same time by these
+    const users = [1, 2, 3].map(() => user([], 1 + random(1e9)));
+    for (let step = 1; step <= 60; step++) {
+      const { shared, ydoc } = users[random(users.length)];
+      editAtRandom(shared.model, random);
+      // each on its own, as the UI does: of several sent together, the others lose those after one that fails
+      shared.push();
+      // now and then one gets what another one has, or all have everything
+      const other = users[random(users.length)];
+      if (random(3) === 0 && other.ydoc !== ydoc) {
+        Y.applyUpdate(other.ydoc, Y.encodeStateAsUpdate(ydoc));
+        other.shared.pull();
       }
+      if (step % 20 > 0) continue;
       sync(...users);
-      const [a, b, c] = users.map(({ column }) => column());
-      expect([b, c], `round ${round}`).toEqual([a, a]);
+      const [a, b, c] = users.map(({ shared: { model } }) => everythingIn(model));
+      expect(b, `step ${step}`).toEqual(a);
+      expect(c, `step ${step}`).toEqual(a);
+      // who opens it now has the same, too
+      expect(everythingIn(user(users[0].edits.diffs).shared.model), `opened after step ${step}`).toEqual(a);
     }
   });
 
@@ -114,6 +188,44 @@ describe('SharedModel', () => {
     const anew = [a, b].filter(({ shared }, i) => shared.model !== before[i]);
     expect(anew).toHaveLength(1);
     expect([...anew[0].shared.model.getSelectedCell()]).toEqual([0, 4, 2]);
+  });
+
+  it('shows the first sheet once someone else deleted the one shown', () => {
+    const [a, b] = [user(), user()];
+    a.shared.model.newSheet();
+    sync(a, b);
+    b.shared.model.setSelectedSheet(1);
+    a.shared.model.deleteSheet(1);
+    sync(a, b);
+    expect(b.shared.model.getSelectedSheet()).toBe(0);
+    b.type(1, '10');
+    expect(b.column()).toBe('10 2 3  15');
+  });
+
+  it('leaves out an edit IronCalc crashes on, also one made here', () => {
+    const crash = () => {
+      throw new WebAssembly.RuntimeError('unreachable');
+    };
+    const [a, b] = [user(), user()];
+    a.type(1, '10');
+    const [bad] = a.edits.diffs;
+    const apply = Model.prototype.applyExternalDiffs;
+    const crashing = vi.spyOn(Model.prototype, 'applyExternalDiffs').mockImplementation(function (this: Model, diffs) {
+      return diffs.every((byte, i) => byte === bad[i]) ? crash() : apply.call(this, diffs);
+    });
+    a.type(2, '20');
+    sync(a, b);
+    expect(b.column()).toBe('1 20 3  24');
+    crashing.mockRestore();
+
+    const c = user();
+    c.type(1, '10');
+    c.shared.model.flushSendQueue = crash;
+    c.shared.push();
+    expect(c.shared.isOutOfOrder).toBe(true);
+    c.shared.pull();
+    c.type(2, '0');
+    expect(c.column()).toBe('10 0 3  13');
   });
 
   it('goes on without an edit that cannot be applied', () => {
