@@ -31,6 +31,7 @@ export class OwnEdits {
       });
     }
     for (const method of ['undo', 'redo'] as const) this.before(method, () => (this.isMoving ||= this.hasMoved));
+    for (const method of ['autoFillRows', 'autoFillColumns'] as const) this.redoAfter(method);
   }
 
   /** What was edited since the last call; null: nothing. */
@@ -44,6 +45,20 @@ export class OwnEdits {
     edit[0] = isMoving ? MOVES_CELLS : 0;
     edit.set(diffs, 1);
     return edit;
+  }
+
+  /**
+   * Undoes and redoes what `method` did: IronCalc fills in values, then formats, but its diffs say it the other way
+   * round, and a formula takes over the format of the cells it refers to. So who filled saw 46384 where the others saw
+   * a date. Redoing goes by the diffs.
+   */
+  private redoAfter(method: 'autoFillRows' | 'autoFillColumns'): void {
+    const fill = this.model[method];
+    this.model[method] = (area, to) => {
+      fill.call(this.model, area, to);
+      this.model.undo();
+      this.model.redo();
+    };
   }
 
   private before(method: (typeof MOVING)[number] | 'undo' | 'redo', listener: () => void): void {

@@ -68,9 +68,8 @@ function randomNumbers(seed: number): (n: number) => number {
 }
 
 /**
- * One edit of any kind the UI has; one that is not possible (deleting the last sheet) is none. Without filling: in
- * IronCalc 0.9.1 who fills sees another number format than those who apply the diff, if the formula's cells have one.
- * Without undo: it is right only if no others' edits are on the way.
+ * One edit of any kind the UI has; one that is not possible (deleting the last sheet) is none. Without undo: it is right
+ * only if no others' edits are on the way.
  */
 function editAtRandom(model: Model, random: (n: number) => number): void {
   const sheet = random(model.getWorksheetsProperties().length);
@@ -94,6 +93,8 @@ function editAtRandom(model: Model, random: (n: number) => number): void {
     () => model.updateRangeStyle(area, 'num_fmt', '0.00'),
     () => model.rangeClearContents(sheet, row, column, row + 1, column + 1),
     () => model.rangeClearAll(sheet, row, column, row + 1, column + 1),
+    () => model.autoFillRows(area, row + 5),
+    () => model.autoFillColumns(area, column + 4),
     () => model.setColumnsWidth(sheet, column, column, 50 + random(100)),
     () => model.setRowsHeight(sheet, row, row, 20 + random(50)),
     () => model.setFrozenRowsCount(sheet, random(3)),
@@ -211,6 +212,18 @@ describe('SharedModel', () => {
     b.shared.model.undo();
     sync(a, b);
     expect(a.shared.model.canUndo()).toBe(false);
+  });
+
+  it('shows filled cells alike to who fills and to the others, and undoes the filling as one', () => {
+    const [a, b] = [user(), user()];
+    a.shared.model.setUserInput(0, 2, 2, '2026-12-27');
+    a.shared.model.setUserInput(0, 1, 3, '=B1+1');
+    a.shared.model.autoFillRows({ sheet: 0, row: 1, column: 3, width: 1, height: 1 }, 2);
+    sync(a, b);
+    for (const { shared } of [a, b]) expect(shared.model.getFormattedCellValue(0, 2, 3)).toBe('2026-12-28');
+    a.shared.model.undo();
+    sync(a, b);
+    for (const { shared } of [a, b]) expect([shared.model.getCellContent(0, 1, 3), shared.model.getCellContent(0, 2, 3)]).toEqual(['=B1+1', '']);
   });
 
   it('has the same formulas for all after an undo that brings back a deleted row', () => {
