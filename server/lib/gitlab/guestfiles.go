@@ -13,7 +13,8 @@ import (
 // guestEditable are the endings (in any case) of the files a guest may create, edit, rename and delete:
 // Typst files, the images the widget shows (src/extensions/images/model/image-files.ts), Mermaid diagrams
 // and IronCalc spreadsheets. Every other file is read-only to guests. Clients read the list from the room's
-// meta.guestEditable.
+// meta.guestEditable. Clients also write the spreadsheets' edits to the map `spreadsheets`, which is not
+// guarded: it holds only files guests may edit.
 var guestEditable = []string{".typ", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".mmd", ".ic"}
 
 // guestMayChange is whether a guest may change the file at p.

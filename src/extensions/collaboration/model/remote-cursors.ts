@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { ProjectPath } from '../../../core/paths/paths';
 import { SourceOffset, type SourceRange } from '../../../core/typst-document/typst-document';
 import type { User } from '../../../core/user/user';
-import type { Participant, PlacedPresence } from '../presence/presence';
+import type { Participant, PlacedPresence, PresenceUser } from '../presence/presence';
 
 /**
  * Publishes the local user's selection through y-protocols awareness, and reports the other users' places, in every
@@ -89,7 +89,7 @@ export class RemoteCursors {
     this.awareness.getStates().forEach((state, client) => {
       const user = state.user as User | undefined;
       if (client === this.awareness.clientID || typeof user?.name !== 'string') return;
-      result.push({ id: String(client), user: { name: user.name, color: user.color ?? colorFor(user.name) } });
+      result.push({ id: String(client), user: userOf(state) });
     });
     return result;
   }
@@ -108,9 +108,7 @@ export class RemoteCursors {
   private placeOf(id: string, state: Record<string, unknown>): PlacedPresence | null {
     const place = this.cursorPlace(state.cursor as CursorState | null | undefined);
     if (!place) return null;
-    const user = state.user as User | undefined;
-    const name = user?.name ?? '';
-    return { id, user: { name, color: user?.color ?? colorFor(name) }, ...place };
+    return { id, user: userOf(state), ...place };
   }
 
   /** Where another client's cursor is: null when its file is no shared one (any more), or its positions are gone. */
@@ -137,6 +135,13 @@ export interface RemoteCursorsOptions {
   onPresence?(presences: readonly PlacedPresence[]): void;
   /** Called with every other user in the room whenever someone comes, goes or is renamed (the title bar). */
   onParticipants?(participants: readonly Participant[]): void;
+}
+
+/** Who the client with the awareness state `state` is. */
+export function userOf(state: Record<string, unknown>): PresenceUser {
+  const user = state.user as User | undefined;
+  const name = user?.name ?? '';
+  return { name, color: user?.color ?? colorFor(name) };
 }
 
 /** A stable color for a user without one. */

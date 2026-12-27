@@ -18,6 +18,7 @@ import { RoomFolder } from './room-folder';
 import { SharedAssets } from './shared-assets';
 import { SharedMainFile } from './shared-main-file';
 import { SharedProject } from './shared-project';
+import { SharedSpreadsheets } from '../spreadsheets/shared-spreadsheets';
 
 /**
  * The lazily loaded side of collaboration for one widget: one Y.Doc per project, from a Hocuspocus server or from the
@@ -37,6 +38,8 @@ export class Collaboration {
   private readonly sharedProject: SharedProject;
   private readonly cursors: RemoteCursors | null;
   private readonly assets: SharedAssets | null = null;
+  /** The spreadsheets edited together. */
+  readonly spreadsheets: SharedSpreadsheets;
   private readonly mainFile: SharedMainFile | null = null;
   private readonly folder: RoomFolder | null = null;
   private readonly presenceChanged = new EventEmitter<readonly PlacedPresence[]>();
@@ -75,12 +78,17 @@ export class Collaboration {
     this.signedOut = connection.signedOut;
     this.refused = connection.refused;
     this.onDidReceiveMessage = connection.onDidReceiveMessage;
-    if (server && GitLabSourceControl.isGitLabRoom(ydoc)) {
+    const isGitLabRoom = server !== null && GitLabSourceControl.isGitLabRoom(ydoc);
+    this.spreadsheets = new SharedSpreadsheets(ydoc, awareness, isGitLabRoom);
+    if (server && isGitLabRoom) {
       this.sourceControl = new GitLabSourceControl(ydoc, statelessChannel(server.provider), server.tell, { historyProvider: server.history(ydoc), saves: !shared.guest });
       // before the files are shared, so the host's files outside the folder are not
       if (server.folder) this.folder = new RoomFolder(server.folder, project, ydoc, statelessChannel(server.provider));
       this.guestEditable = guestEditableOf(ydoc);
-      this.assets = new SharedAssets(project, ydoc, server.files, guestShares(this.guestEditable, shared.guest));
+      this.assets = new SharedAssets(project, ydoc, server.files, {
+        shares: guestShares(this.guestEditable, shared.guest),
+        onNewVersion: (path, file) => this.spreadsheets.changedOnBranch(path, file),
+      });
     }
     this.sharedProject = new SharedProject(project, ydoc);
     // after the files, so the room's main file is there to take
@@ -153,6 +161,7 @@ export class Collaboration {
     this.presenceChanged.dispose();
     this.participantsChanged.dispose();
     this.sourceControl?.dispose();
+    this.spreadsheets.dispose();
     this.cursors?.dispose();
     this.assets?.dispose();
     this.mainFile?.dispose();

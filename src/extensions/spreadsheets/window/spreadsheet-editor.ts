@@ -2,14 +2,13 @@
 import type { Disposable } from '../../../core/disposable/disposable';
 import { FileContent } from '../../../core/project/project';
 import { ProjectPath } from '../../../core/paths/paths';
-import type { MountedWorkbook, WorkbookEdit } from './workbook';
+import type { MountedWorkbook, WorkbookOptions } from './workbook';
 
 /**
  * The editing area of a spreadsheet: a title and IronCalc's workbook UI,
  * loaded (with React and the engine) the first time a spreadsheet is shown.
- * Edits go to `onEdit` with the path, the new bytes and the spreadsheet's
- * Typst file (tables and values, see `spreadsheetTypst`); the host stores
- * both (the Typst file at `typstPath`). IronCalc's styles are registered through
+ * `workbookOptions` says for a path where edits go (the new bytes and the
+ * spreadsheet's Typst file, see `spreadsheetTypst`) and who else edits it. IronCalc's styles are registered through
  * `registerStyleSheet` once loaded, until the editor is disposed.
  */
 export class SpreadsheetEditor {
@@ -23,7 +22,7 @@ export class SpreadsheetEditor {
 
   constructor(
     parent: HTMLElement,
-    private readonly onEdit: (path: ProjectPath, edit: WorkbookEdit) => void,
+    private readonly workbookOptions: (path: ProjectPath, file: Uint8Array) => Omit<WorkbookOptions, 'file' | 'fileName'>,
     private readonly registerStyleSheet: (css: string) => Disposable,
   ) {
     const doc = parent.ownerDocument;
@@ -48,7 +47,8 @@ export class SpreadsheetEditor {
       if (generation !== this.generation) return;
       this.styleSheet ??= this.registerStyleSheet(WORKBOOK_STYLE_SHEET);
       this.body.textContent = '';
-      const mounted = await mountWorkbook(this.body, FileContent.bytes(content), ProjectPath.name(path), (edit) => this.onEdit(path, edit));
+      const file = FileContent.bytes(content);
+      const mounted = await mountWorkbook(this.body, { file, fileName: ProjectPath.name(path), ...this.workbookOptions(path, file) });
       if (generation === this.generation) this.mounted = mounted;
       else mounted.dispose();
     } catch (error) {

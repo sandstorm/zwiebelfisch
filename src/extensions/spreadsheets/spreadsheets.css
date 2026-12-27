@@ -9,3 +9,11 @@
 .zwf-editor[data-scheme='dark'] .zwf-spreadsheets .ic-sheet-tab:hover { background-color: var(--palette-grey-50); }
 .zwf-editor[data-scheme='dark'] .zwf-spreadsheets .ironcalc-cell-handle { border-color: var(--palette-common-white); }
 .zwf-editor[data-scheme='dark'] .zwf-spreadsheets .ic-db-swatch-row + .ic-db-swatch-row { border-top-color: var(--palette-grey-300); }
+/* What others have selected: over the cells, beside IronCalc's row and column headers (30 and 28px) */
+.zwf-spreadsheets__others { position: absolute; inset: 28px 0 0 30px; overflow: hidden; pointer-events: none; }
+.zwf-spreadsheets__other { position: absolute; box-sizing: border-box; border: 2px solid var(--zwf-spreadsheets-user); }
+.zwf-spreadsheets__other::before {
+  content: attr(data-name); position: absolute; left: -2px; bottom: 100%; padding: 0 4px; font: 10px/14px system-ui, sans-serif;
+  color: var(--zwf-remote-text, #fff); background: var(--zwf-spreadsheets-user); white-space: nowrap;
+}
+.zwf-spreadsheets__other--first::before { bottom: auto; top: 100%; }

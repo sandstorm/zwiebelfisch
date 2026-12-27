@@ -74,7 +74,7 @@ describe('SharedAssets', () => {
     const ydoc = new Y.Doc();
     const project = new Project(MAIN, { '/data.csv': 'x,y', '/logo.png': LOGO });
     const assets = ydoc.getMap<string | Uint8Array>(ASSETS_MAP);
-    new SharedAssets(project, ydoc, async () => LOGO, (file) => file.endsWith('.png'));
+    new SharedAssets(project, ydoc, async () => LOGO, { shares: (file) => file.endsWith('.png') });
     expect([...assets.keys()]).toEqual(['/logo.png']);
     project.apply({ kind: 'create', path: path('/refs.bib'), content: '@book{a}' });
     project.apply({ kind: 'rename', from: path('/data.csv'), path: path('/b.png') });

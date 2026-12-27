@@ -15,7 +15,7 @@ import { ASSETS_MAP } from '../room-protocol';
  *
  * When the server has committed an upload it replaces the bytes by their
  * sha: that is no change of content, so nothing is loaded again. Only the
- * local files `shares` picks go into the room (all by default; a guest's
+ * local files `options.shares` picks go into the room (all by default; a guest's
  * client leaves out those guests may not change).
  */
 export class SharedAssets {
@@ -28,7 +28,7 @@ export class SharedAssets {
     private readonly project: Project,
     private readonly ydoc: Y.Doc,
     private readonly load: (path: ProjectPath) => Promise<Uint8Array>,
-    private readonly shares: (path: ProjectPath) => boolean = () => true,
+    private readonly options: SharedAssetsOptions = {},
   ) {
     this.assets = ydoc.getMap<AssetValue>(ASSETS_MAP);
     for (const [key, value] of this.assets) {
@@ -60,7 +60,8 @@ export class SharedAssets {
   /** A local change of another file, into the map. */
   private push(change: FileChange): void {
     if (ProjectPath.isTypst(change.path)) return;
-    if (!this.shares(change.path) || (change.kind === 'rename' && !this.shares(change.from))) return;
+    const { shares = () => true } = this.options;
+    if (!shares(change.path) || (change.kind === 'rename' && !shares(change.from))) return;
     this.ydoc.transact(() => {
       if (change.kind === 'create' || change.kind === 'update') this.assets.set(change.path, FileContent.bytes(change.content));
       if (change.kind === 'delete') this.assets.delete(change.path);
@@ -104,7 +105,10 @@ export class SharedAssets {
     }
     this.load(path).then(
       (content) => {
-        if (!this.destroyed && this.assets.get(path) === value) this.put(path, content);
+        if (this.destroyed || this.assets.get(path) !== value) return;
+        const isNewVersion = this.project.has(path);
+        this.put(path, content);
+        if (isNewVersion) this.options.onNewVersion?.(path, content);
       },
       () => undefined,
     );
@@ -125,6 +129,13 @@ export class SharedAssets {
     }
     return true;
   }
+}
+
+export interface SharedAssetsOptions {
+  /** Which local files go into the room (default: all). */
+  shares?(path: ProjectPath): boolean;
+  /** Told when the repository has a new version of a file, which is in the project now. */
+  onNewVersion?(path: ProjectPath, content: Uint8Array): void;
 }
 
 type AssetValue = string | Uint8Array;

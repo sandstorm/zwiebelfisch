@@ -2,6 +2,7 @@ import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 import { ProgressLocation } from '../../hosts/window/window';
 import type { ExtensionContext, Extension } from '../../hosts/extension-host/extension-host';
+import { SPREADSHEETS, type SpreadsheetsApi } from '../spreadsheets/spreadsheets-api';
 import css from './collaboration.css?inline';
 import { Account, SignInRequired } from './account';
 import { CollaborationLink, type LinkedWidget } from './collaboration-link';
@@ -23,6 +24,7 @@ import { Guests } from './guests/guests';
  * Shows the other users, each in their color:
  * - carets and selections in the Source and Visual editors
  * - file decorations in the window
+ * - selected cells in spreadsheets, which are edited together, too (`SPREADSHEETS`)
  * - their initials in the middle of the title bar
  *
  * Until the room's text is in the project, the editing area takes no input. Other users' edits never enter the local
@@ -53,7 +55,7 @@ export function collaboration(options: CollaborationOptions): Extension {
         }
       : undefined,
     activate(context) {
-      const { project, window, workspace, preview, sourceEditor, visualEditor, subscriptions } = context;
+      const { project, extensions, window, workspace, preview, sourceEditor, visualEditor, subscriptions } = context;
       subscriptions.push(window.registerStyleSheet(css));
       const presences = new Presences((document) => project.pathOf(document));
       const user = window.user;
@@ -63,6 +65,7 @@ export function collaboration(options: CollaborationOptions): Extension {
       if (account) subscriptions.push(account.onDidChange(() => account.identity && window.setUser({ ...user, name: account.identity.name })));
       const participants = new ParticipantsView(window.ownerDocument);
       const link = new CollaborationLink(options, { project, user }, linkedWidget(context, presences, participants, guests), account);
+      shareSpreadsheets(extensions.getExtension(SPREADSHEETS), link, subscriptions);
       const documents = () => project.paths().flatMap((path) => project.document(path) ?? []);
       subscriptions.push(
         presences,
@@ -92,6 +95,11 @@ export function collaboration(options: CollaborationOptions): Extension {
       if (view) subscriptions.push(leaveWarning(view, () => link.leavesChangesUncommitted()));
     },
   };
+}
+
+/** Spreadsheets are edited together in the room, if there is an extension for them. */
+function shareSpreadsheets(spreadsheets: { readonly exports: SpreadsheetsApi } | undefined, link: CollaborationLink, subscriptions: ExtensionContext['subscriptions']): void {
+  if (spreadsheets) subscriptions.push(spreadsheets.exports.shareEdits({ ready: link.ready, join: (path, options) => link.joinSpreadsheet(path, options) }));
 }
 
 /** What the room's link asks of the widget and tells it: the editors, the window, the source controls, guest mode. */

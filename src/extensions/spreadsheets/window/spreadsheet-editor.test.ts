@@ -17,7 +17,7 @@ function editor(held: { count: number }) {
     held.count++;
     return new Disposable(() => held.count--);
   };
-  return new SpreadsheetEditor(document.body.appendChild(document.createElement('div')), () => {}, register);
+  return new SpreadsheetEditor(document.body.appendChild(document.createElement('div')), () => ({ mayWrite: true, onEdit: () => {}, join: () => null }), register);
 }
 
 describe('SpreadsheetEditor', () => {

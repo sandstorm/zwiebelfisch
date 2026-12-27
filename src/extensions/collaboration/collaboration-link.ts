@@ -5,6 +5,7 @@ import type { Collaboration, SharedRoom } from './model/model';
 import type { GitLabSourceControl, Tell } from './model/gitlab-source-control';
 import type { ProjectPath } from '../../core/paths/paths';
 import type { SourceRange } from '../../core/typst-document/typst-document';
+import type { JoinOptions, SharedEdits } from '../spreadsheets/spreadsheets-api';
 import type { Participant, PlacedPresence } from './presence/presence';
 import { SIGNED_OUT } from './room-protocol';
 
@@ -92,6 +93,11 @@ export class CollaborationLink {
   /** Whether the branch has the file `path` from outside the room's folder (see `Collaboration.onBranch`); before joining, false. */
   onBranch(path: ProjectPath): boolean {
     return this.collaboration?.onBranch(path) ?? false;
+  }
+
+  /** Joins the others who edit the spreadsheet `path` (see `SharedSpreadsheets.join`); before joining the room, null. */
+  joinSpreadsheet(path: ProjectPath, options: JoinOptions): SharedEdits | null {
+    return this.collaboration?.spreadsheets.join(path, options) ?? null;
   }
 
   /** Whether leaving now would leave changes behind that nobody commits (see `Collaboration.leavesChangesUncommitted`). */

@@ -789,7 +789,7 @@ Each kind has an explicit tie-breaker, so the result never depends on the list's
   [`help`], [the side panel "Help" with the shown file's help sheets], [side panel, commands, menu],
   [`search`], [the side panel "Find in files", Replace with one Undo], [side panel, commands, keys, highlights, search],
   [`searchEverywhere`], [the quick pick over every search provider; its groups Commands and Settings], [quick pick, command, keys, search],
-  [`spreadsheets`], [`.ic` in IronCalc, written also as `name.ic.gen.typ`], [editor, menus, languages, help, links, drop edit],
+  [`spreadsheets`], [`.ic` in IronCalc, written also as `name.ic.gen.typ`; edited together where an extension shares the edits (`spreadsheets-api.ts`: `collaboration` does)], [editor, menus, languages, help, links, drop edit],
   [`textFiles`], [csv, json, yaml, toml, xml, bib, txt, md, mmd in CodeMirror], [editor, search, languages, help],
   [`diagrams`], [`.drawio.png` in diagrams.net], [editor, toolbar, links, drop edit],
   [`mermaid`], [Mermaid diagrams (`.mmd`, drawn by `@preview/merman`)], [toolbar, links, help, import source, drop edit],

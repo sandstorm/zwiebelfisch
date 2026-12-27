@@ -130,8 +130,11 @@ The `collaboration` extension shares the project through one #link("https://yjs.
   [awareness], [`user`, `cursor` (relative positions): other users' carets], [all],
   [`project`], [`main`, the main file's path], [plain],
   [`assets`], [the other files: blob sha, or bytes not committed yet (uploaded or changed; the last change of a file wins)], [GitLab],
+  [`spreadsheets`], [the `.ic` files edited: the file the edits `start` from, IronCalc's `diffs` since, `format`, `saved`], [all],
   [`meta`], [written by the server only: the base commit, `changes`, `conflict`, `commitFailure`, `autoCommit`, `pulledIn`, `guestEditable`], [GitLab],
 )
+
+*Spreadsheets* are not merged: IronCalc has no CRDT yet (#link("https://github.com/ironcalc/IronCalc/issues/349")[its issue]). Yjs only gives the diffs one order for everyone (`SharedSpreadsheets`). An edit is in one's own model at once; where another one comes in before it, the model is built anew from `start` and all diffs in order (`SharedModel`), so all have the same. One of those who have the spreadsheet open writes the `.ic` file and its `.ic.gen.typ`. Whoever opens it later goes on from the diffs, unless the file was changed elsewhere (`saved` has its hash) or `format`, IronCalc's version, is another. Once IronCalc has its own CRDT, that replaces `diffs`.
 
 *Allowed pages* (`auth.Auth.AllowedOrigin`): one rule, for the session (`Identify`), CORS with credentials, the sign-in's return URL, the guest join and the WebSocket upgrade (`collab`, checked before the upgrade). The list is `ZWF_ALLOWED_ORIGINS`, required: `config` refuses a missing one and every entry `auth.ParseOrigin` refuses, so the server does not start; `fake-gitlab` defaults to the demo's `http://127.0.0.1:5199` and `http://localhost:5199`.
 
