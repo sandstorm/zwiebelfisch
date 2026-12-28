@@ -22,6 +22,7 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => ({
     createPageOverlay = () => ({ set() {}, dispose() {} });
     boxesFor = async () => [];
     textStyles = async () => null;
+    headingNumbers = async () => null;
     onDidChangeDiagnostics = () => ({ dispose() {} });
     zoom = 'fit';
     setZoom() {}

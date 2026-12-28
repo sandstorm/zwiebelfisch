@@ -1,38 +1,7 @@
-// Heading numbers as Typst computes them, and the change that switches numbering on or off. Pure: works on Typst
-// code, not on an editor's document. See headings in ../headings.ts.
+// The change that switches heading numbering on or off. Pure: works on Typst code, not on an editor's document. See headings in ../headings.ts.
 import type { SyntaxNode } from '@lezer/common';
 import { SourceOffset, SourceRange, type TextChange } from '../../../core/typst-document/typst-document';
-import { numberingFormatter } from './numbering';
 import { syntaxTree, TypstNode, type TypstNodeName } from '../../../core/typst-syntax/typst-syntax';
-
-/**
- * Numbers headings in document order as Typst's heading counter does, following the `#set heading(numbering: ..)`
- * rules of the code met on the way.
- *
- * Approximations (the preview shows the real numbers):
- * - only rules at the start of a line in top-level raw blocks count; rules in
- *   content blocks, show rules, `#heading(numbering: ..)[..]` calls and
- *   headings inside raw boxes are not seen;
- * - a rule applies from its place in the document to the next rule;
- * - numbering functions and patterns with numeral systems `numbering.ts`
- *   does not implement count, but show no number.
- */
-export class HeadingCounter {
-  private readonly counter: number[] = [];
-  private numbering = UNNUMBERED;
-
-  /** Follows the heading set rules in `code` (a top-level code block) from here on; the last one wins. */
-  readRules(code: string): void {
-    this.numbering = lastNumbering(code) ?? this.numbering;
-  }
-
-  /** Counts a heading of `level` (1 = top); its number as shown, or null when it shows none. */
-  count(level: number): string | null {
-    if (!this.numbering.numbered) return null;
-    step(this.counter, level);
-    return this.numbering.format?.(this.counter) ?? null;
-  }
-}
 
 /** The rule that switches numbering on: Typst's default pattern. */
 export const HEADING_NUMBERING_RULE = '#set heading(numbering: "1.")';
@@ -53,7 +22,8 @@ export function calculateNumberingToggle(text: string): TextChange[] {
 
 /** Whether the heading set rules in `code` leave headings numbered. */
 export function numbersHeadings(code: string): boolean {
-  return lastNumbering(code)?.numbered === true;
+  const values = setHeadingRules(code).flatMap(({ args }) => args.map(numberingValue).filter((value) => value !== null));
+  return values.length > 0 && values.at(-1) !== 'none';
 }
 
 /** `src` without the `numbering` argument of its heading set rules; a rule left without arguments goes, with its line. */
@@ -65,26 +35,6 @@ export function withoutHeadingNumbering(src: string): string {
     result = rest.length > 0 ? `${result.slice(0, rule.from)}#set heading(${rest.join(', ')})${result.slice(rule.to)}` : withoutLine(result, rule);
   }
   return result;
-}
-
-const UNNUMBERED: Numbering = { numbered: false, format: null };
-
-/** What a rule sets: numbered or not, and how numbers look (null: numbered, but not shown). */
-interface Numbering {
-  numbered: boolean;
-  format: ((numbers: readonly number[]) => string) | null;
-}
-
-/** What the last heading set rule in `src` that sets `numbering` sets, if any. */
-function lastNumbering(src: string): Numbering | undefined {
-  let found: Numbering | undefined;
-  for (const { args } of setHeadingRules(src)) {
-    for (const arg of args) {
-      const value = numberingValue(arg);
-      if (value !== null) found = numberingOf(value);
-    }
-  }
-  return found;
 }
 
 /** `#set heading(..)` rules starting a line: their range in `src` and their arguments, trimmed. */
@@ -145,19 +95,6 @@ function splitArgs(inner: string): string[] {
 function numberingValue(arg: string): string | null {
   const named = /^numbering\s*:\s*([\s\S]*)$/.exec(arg);
   return named ? named[1].trim() : null;
-}
-
-function numberingOf(value: string): Numbering {
-  if (value === 'none') return UNNUMBERED;
-  const pattern = /^"((?:[^"\\]|\\.)*)"$/.exec(value);
-  return { numbered: true, format: pattern ? numberingFormatter(pattern[1].replace(/\\(.)/g, '$1')) : null };
-}
-
-/** Typst's counter step at `level`: missing levels start at zero, deeper ones are dropped. */
-function step(counter: number[], level: number): void {
-  while (counter.length < level) counter.push(0);
-  counter[level - 1]++;
-  counter.length = level;
 }
 
 function topLevelHeadingRules(text: string): FoundRule[] {

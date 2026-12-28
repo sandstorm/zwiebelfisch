@@ -29,6 +29,7 @@ use typst::diag::{Severity, SourceDiagnostic};
 use typst::layout::{Abs, Point};
 use typst_layout::{Page, PagedDocument};
 use typst::introspection::PagedPosition;
+use typst::model::HeadingElem;
 use typst::syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind};
 use typst::text::{FontInfo, FontStyle};
 use typst::utils::hash128;
@@ -249,6 +250,14 @@ enum JumpJson {
     Source { path: String, offset: usize, from: usize, to: usize, boxes: Vec<BoxJson> },
     Url { url: String },
     Position(PositionJson),
+}
+
+/// A heading's number and its source range (`HeadingNumber` in typst-engine.ts).
+#[derive(Serialize)]
+struct HeadingNumberJson {
+    from: usize,
+    to: usize,
+    number: String,
 }
 
 /// How a source range's text is set (`TextStyle` in typst-engine.ts).
@@ -602,6 +611,14 @@ impl Engine {
         to_json(&grounds.iter().map(|ground| ground.as_ref().map(text_ground_json)).collect::<Vec<_>>())
     }
 
+    /// The numbers of the headings written in `path` as Typst numbers them, in
+    /// the order of the document, as `HeadingNumberJson[]` JSON. Headings
+    /// without a number are left out.
+    #[wasm_bindgen(js_name = headingNumbers)]
+    pub fn heading_numbers(&self, path: &str) -> String {
+        to_json(&self.numbered_headings(path).unwrap_or_default())
+    }
+
     /// The faces of the project's font files, as `ProjectFontJson[]` JSON.
     #[wasm_bindgen(js_name = projectFonts)]
     pub fn project_fonts(&self) -> String {
@@ -615,6 +632,19 @@ impl Engine {
 }
 
 impl Engine {
+    fn numbered_headings(&self, path: &str) -> Option<Vec<HeadingNumberJson>> {
+        let document = self.document.as_ref()?;
+        let id = file_id(path)?;
+        let source = self.world.loaded_source(id)?;
+        let headings = document.introspector().elements().all().filter(|element| element.span().id() == Some(id));
+        let numbered = headings.filter_map(|element| {
+            let number = element.to_packed::<HeadingElem>()?.numbers.as_ref().filter(|number| !number.is_empty())?;
+            let range = self.world.range(element.span())?;
+            Some(HeadingNumberJson { from: utf16(source, range.start), to: utf16(source, range.end), number: number.to_string() })
+        });
+        Some(numbered.collect())
+    }
+
     /// What `find` finds in the compiled document for the source ranges
     /// `[from, to, ...]` (UTF-16, ascending, not overlapping) of `path`: it gets
     /// their number, and which one a glyph's text is in and as which part.

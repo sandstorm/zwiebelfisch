@@ -4,7 +4,7 @@ import { EventEmitter } from '../../core/event-emitter/event-emitter';
 import { ProjectPath } from '../../core/paths/paths';
 import { perf } from '../../core/perf/perf';
 import type { SourceOffset, SourceRange } from '../../core/typst-document/typst-document';
-import type { TypstDiagnostic, Page, PageRect, PdfEntry, PdfResult, Position } from '../../core/typst-engine/typst-engine';
+import type { HeadingNumber, TypstDiagnostic, Page, PageRect, PdfEntry, PdfResult, Position } from '../../core/typst-engine/typst-engine';
 import { isInside, measure, mostVisible, pointOnPage, Px } from './pages/geometry';
 import { overlay, OverlayLayer } from './pages/overlays';
 import { PageList } from './pages/page-list';
@@ -178,6 +178,14 @@ export class Preview implements PreviewContributions {
     if (response.type !== 'textStyles') return null;
     const families = new Set(response.styles.flatMap((style) => (style ? [style.family] : [])));
     return { styles: response.styles, grounds: response.grounds, fonts: documentFonts(families, response.projectFonts, files) };
+  }
+
+  async headingNumbers(path: ProjectPath, text: string): Promise<readonly HeadingNumber[] | null> {
+    await this.compiles.idle();
+    if (this.active) await this.pagesOfLatest();
+    if (this.compiled.files[path] !== text) return null;
+    const response = await this.engine.request({ type: 'headingNumbers', path });
+    return response.type === 'headingNumbers' ? response.numbers : null;
   }
 
   /**

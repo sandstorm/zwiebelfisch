@@ -122,7 +122,7 @@ The Visual editor shows a grid with a header row and the caption below; the prev
 These are normal Typst features.
 
 - Text style menu: Heading 1–3. Or type `= `, `== `, `=== ` at a line start, or `# `, `## `, `### `.
-- `#set heading(numbering: ..)` configures headline numbers.
+- `#set heading(numbering: ..)` configures headline numbers. The Visual editor shows each number in front of its heading as in the PDF, also when a template numbers them; a new heading gets its number once the document is compiled.
 - Table of contents is supported via `#outline()`.
 - Search everywhere (shift shift) jumps to a heading: `#` and part of its text.
 

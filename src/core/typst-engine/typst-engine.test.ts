@@ -209,6 +209,16 @@ describe('TypstEngine', () => {
     expect(engine.boxesForRanges('/other.typ', [SourceRange.of({ from: gamma, to: gamma + 5 })])).toEqual([]);
   });
 
+  it("headingNumbers tells a file's numbered headings where they are, not their copies in an outline", () => {
+    engine.setSource('/part.typ', '= Pärt 😀\n== Sub');
+    engine.setSource('/main.typ', '#set heading(numbering: "1.1")\n#outline()\n= A <a>\n#heading(numbering: none)[B]\n#include "part.typ"');
+    engine.compile('/main.typ');
+    const main = '#set heading(numbering: "1.1")\n#outline()\n';
+    expect(engine.headingNumbers('/main.typ')).toEqual([{ from: main.length, to: main.length + 3, number: '1' }]);
+    expect(engine.headingNumbers('/part.typ')).toEqual([{ from: 0, to: 9, number: '2' }, { from: 10, to: 16, number: '2.1' }]);
+    expect(engine.headingNumbers('/other.typ')).toEqual([]);
+  });
+
   describe('textStyles', () => {
     const stylesOf = (source: string, ...texts: string[]) => {
       engine.setSource('/main.typ', source);

@@ -64,6 +64,7 @@ type Request =
   | { type: 'init' }
   | { id: number; type: 'compile'; files: Record<string, string | Uint8Array | null>; main: string }
   | { id: number; type: 'boxes' | 'textStyles'; path: string; ranges: { from: number; to: number }[] }
+  | { id: number; type: 'headingNumbers'; path: string }
   | { id: number; type: 'cursor'; path: string; offset: number }
   | { id: number; type: 'click' | 'pdf' };
 
@@ -115,6 +116,8 @@ async function engineThread(session: Session, request: Exclude<Request, { type: 
       return { id: request.id, type: 'boxes', boxes: engine.boxesForRanges(request.path, request.ranges as never) };
     case 'textStyles':
       return { id: request.id, type: 'textStyles', styles: engine.textStyles(request.path, request.ranges as never), grounds: engine.textGrounds(request.path, request.ranges as never), projectFonts: engine.projectFonts() };
+    case 'headingNumbers':
+      return { id: request.id, type: 'headingNumbers', numbers: engine.headingNumbers(request.path) };
     case 'cursor':
       return { id: request.id, type: 'cursor', positions: engine.jumpFromCursor(request.path, request.offset as never) };
     default:

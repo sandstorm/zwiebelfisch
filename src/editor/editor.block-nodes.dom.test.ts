@@ -150,17 +150,6 @@ describe('task lists', () => {
 });
 
 describe('heading numbers', () => {
-  const numbers = (parent: HTMLElement) =>
-    [...parent.querySelectorAll<HTMLElement>('[data-heading-number]')].map((h) => `${h.dataset.headingNumber} ${h.textContent}`);
-
-  it('shows the numbers the set rule gives, beside the headings, following edits', () => {
-    const { doc, parent } = setup('#set heading(numbering: "1.1")\n\n= A\n\n== B\n\n= C\n');
-    expect(numbers(parent)).toEqual(['1 A', '1.1 B', '2 C']);
-    expect(parent.querySelector('.zwf-visual')!.classList.contains('zwf-headings--numbered')).toBe(true);
-    doc.setText('#set heading(numbering: "1.1")\n\n= A\n\n= New\n\n== B\n\n= C\n', 'source');
-    expect(numbers(parent)).toEqual(['1 A', '2 New', '2.1 B', '3 C']);
-  });
-
   it('has no "Numbered headings" button (numbering is a document setting, see inspector-sidebar.md)', () => {
     const { parent } = setup('= A\n');
     expect(parent.querySelector('[aria-label="Numbered headings"]')).toBeNull();

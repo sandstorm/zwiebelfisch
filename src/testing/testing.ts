@@ -71,8 +71,8 @@ export interface TestEditorOptions {
   visualEditor?: VisualEditorOptions;
   /** Applies a change (an uploaded image): resolves to why it was refused, or null. Default: the file is added. */
   applyEdit?(change: FileChange): Promise<string | null>;
-  /** The preview's compiled snippets of the document (raw boxes show them; default: none) and when they change. */
-  preview?: Partial<Pick<PreviewContributions, 'snippet' | 'onDidRender'>>;
+  /** The preview's compiled snippets of the document (raw boxes show them) and heading numbers (default: none), and when they change. */
+  preview?: Partial<Pick<PreviewContributions, 'snippet' | 'headingNumbers' | 'onDidRender'>>;
   /** What the user answers when the editor asks (link URL, image, alt text, …); default: every question cancelled. */
   prompts?: TestPrompts;
   /** The extensions under test, activated after the built-ins (as the widget's features are). */
@@ -268,8 +268,9 @@ function ignored(): Disposable {
   return new Disposable(() => {});
 }
 
-function testPreview(options: TestEditorOptions): Pick<PreviewContributions, 'snippet' | 'onDidRender'> {
-  return { snippet: options.preview?.snippet ?? (async () => null), onDidRender: options.preview?.onDidRender ?? new EventEmitter<void>().event };
+function testPreview(options: TestEditorOptions): Pick<PreviewContributions, 'snippet' | 'headingNumbers' | 'onDidRender'> {
+  const none = async () => null;
+  return { snippet: none, headingNumbers: none, onDidRender: new EventEmitter<void>().event, ...options.preview };
 }
 
 // jsdom has no object URLs: the images' renderer shows the files a test gives as `blob:test/<n>`

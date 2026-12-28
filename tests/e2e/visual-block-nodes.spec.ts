@@ -79,11 +79,12 @@ test('Task list adds cheq once; clicking a checkbox flips [ ] to [x]', async ({ 
   expect((await sourceText(page)()).split('@preview/cheq').length).toBe(2);
 });
 
-test('a heading numbering set rule shows numbers right of the headings', async ({ page }) => {
+test('a heading numbering set rule shows the numbers of Typst in front of the headings', async ({ page }) => {
   await setSource(page, '#set heading(numbering: "1.")\n\n= Intro\n\n== Detail\n\n= Next\n');
   const numbers = visual(page).locator('[data-heading-number]');
   await expect(numbers).toHaveCount(3);
-  expect(await numbers.evaluateAll((els) => els.map((el) => el.getAttribute('data-heading-number')))).toEqual(['1.', '1.1.', '2.']);
-  const gutter = await visual(page).locator('h1', { hasText: 'Intro' }).evaluate((el) => getComputedStyle(el, '::after').content);
-  expect(gutter).toBe('"1."');
+  // once the preview compiled this text
+  await expect.poll(() => numbers.evaluateAll((els) => els.map((el) => el.getAttribute('data-heading-number')))).toEqual(['1.', '1.1.', '2.']);
+  const shown = await visual(page).locator('h1', { hasText: 'Intro' }).evaluate((el) => getComputedStyle(el, '::before').content);
+  expect(shown).toBe('"1."');
 });

@@ -2,7 +2,7 @@ import type { Disposable } from '../../core/disposable/disposable';
 import type { Event } from '../../core/event-emitter/event-emitter';
 import type { ProjectPath } from '../../core/paths/paths';
 import type { SourceRange } from '../../core/typst-document/typst-document';
-import type { ElementLocation, HtmlFile, TypstDiagnostic, PageIndex, PageRect, PdfEntry, PdfResult, Pt, TextGround, TextStyle } from '../../core/typst-engine/typst-engine';
+import type { ElementLocation, HeadingNumber, HtmlFile, TypstDiagnostic, PageIndex, PageRect, PdfEntry, PdfResult, Pt, TextGround, TextStyle } from '../../core/typst-engine/typst-engine';
 
 /**
  * The preview as extensions see it (`ExtensionContext.preview`): its contribution points, its view, and what its
@@ -100,6 +100,11 @@ export interface PreviewContributions {
    * pages (null: it draws none), with the fonts to show it in. Null when the pages show other text than `text`.
    */
   textStyles(path: ProjectPath, ranges: readonly SourceRange[], text: string): Promise<DocumentTextStyles | null>;
+  /**
+   * The numbers of the headings written in `path`, which holds `text`, in the order of the document. Null when the pages
+   * show other text than `text`.
+   */
+  headingNumbers(path: ProjectPath, text: string): Promise<readonly HeadingNumber[] | null>;
   /**
    * How source range `range` of `path`, which holds `text`, is drawn: its page cut down to it. Null when it draws
    * nothing or `text` is not what was compiled last.

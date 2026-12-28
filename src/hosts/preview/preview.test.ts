@@ -179,6 +179,16 @@ describe('Preview page overlays and boxesFor', () => {
     expect(asked).toHaveLength(1);
   });
 
+  it('answers the numbers of the headings of the text last compiled; null for other text', async () => {
+    setup();
+    const compileAnswer = engine.answer;
+    const numbers = [{ from: 0, to: 3, number: '1.' }];
+    engine.answer = (body) => ((body as EngineRequest).type === 'headingNumbers' ? { type: 'headingNumbers', numbers } : compileAnswer(body));
+    preview.update({ '/main.typ': '= A' }, '/main.typ');
+    expect(await preview.headingNumbers(path, '= A')).toEqual(numbers);
+    expect(await preview.headingNumbers(path, 'Edited since')).toBeNull();
+  });
+
   it('answers how text is set with the fonts of its families, the project\'s own as their data; null for other text', async () => {
     setup();
     const compileAnswer = engine.answer;

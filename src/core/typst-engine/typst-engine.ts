@@ -78,6 +78,12 @@ export interface TypstEngine {
   textStyles(path: string, ranges: readonly SourceRange[]): (TextStyle | null)[];
   /** What the text of each of the ranges (as for `textStyles`) stands on and between; null where none is drawn. */
   textGrounds(path: string, ranges: readonly SourceRange[]): (TextGround | null)[];
+  /**
+   * The numbers of the headings written in `path`, as Typst numbers them (whichever rule, template or package says so),
+   * in the order of the last compiled document: a file included twice has each heading twice. Headings without one are
+   * left out.
+   */
+  headingNumbers(path: string): HeadingNumber[];
   /** The faces of the project's font files (see `setBinary`). */
   projectFonts(): ProjectFont[];
   /**
@@ -258,6 +264,13 @@ export interface FontInfo {
   readonly variant: { readonly style: 'normal' | 'italic' | 'oblique'; readonly weight: number };
 }
 
+/** The number of the heading at a source range (its `=` included), as plain text such as `1.2`: `TypstEngine.headingNumbers`. */
+export interface HeadingNumber {
+  readonly from: SourceOffset;
+  readonly to: SourceOffset;
+  readonly number: string;
+}
+
 /** How text is set, and where its lines are: `TypstEngine.textStyles`. */
 export interface TextStyle {
   readonly family: string;
@@ -412,6 +425,7 @@ export async function createEngine(wasm: InitInput | Promise<InitInput>): Promis
     boxesForRanges: (path, ranges) => JSON.parse(call(() => engine.boxesForRanges(path, flat(ranges)))),
     textStyles: (path, ranges) => JSON.parse(call(() => engine.textStyles(path, flat(ranges)))),
     textGrounds: (path, ranges) => JSON.parse(call(() => engine.textGrounds(path, flat(ranges)))),
+    headingNumbers: (path) => JSON.parse(call(() => engine.headingNumbers(path))),
     projectFonts: () => JSON.parse(call(() => engine.projectFonts())),
     get memoryInUse() {
       return memory.buffer.byteLength;

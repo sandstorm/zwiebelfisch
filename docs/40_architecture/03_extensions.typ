@@ -694,7 +694,7 @@ activate({ sourceEditor, subscriptions }) {
 
 `preview.registerViewOption(option)`: a checkbox in the View menu that changes only what the preview shows. `apply` adds Typst lines (a prelude) before the main file; the documents stay untouched and exports never see it.
 
-The preview compiles in its worker; extensions add every control (its toolbar is the menu `preview/toolbar`) and drive it: `reveal`, `onDidClickPage`, `boxesFor`, `textStyles`, `snippet`, `setZoom`, `exportPdf`, `onDidChangeDiagnostics`, `onDidRender`.
+The preview compiles in its worker; extensions add every control (its toolbar is the menu `preview/toolbar`) and drive it: `reveal`, `onDidClickPage`, `boxesFor`, `textStyles`, `headingNumbers`, `snippet`, `setZoom`, `exportPdf`, `onDidChangeDiagnostics`, `onDidRender`.
 
 ```ts
 activate({ preview, subscriptions }) {

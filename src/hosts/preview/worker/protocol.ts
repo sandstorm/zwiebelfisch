@@ -1,5 +1,5 @@
 // The messages between the preview and the engine worker. See EngineWorker in worker.ts.
-import type { PageRect, CompileResult, ElementLocation, HtmlFile, HtmlResult, Page, SourceJump, PageIndex, PdfResult, Position, ProjectFont, Pt, TextGround, TextStyle } from '../../../core/typst-engine/typst-engine';
+import type { PageRect, CompileResult, ElementLocation, HeadingNumber, HtmlFile, HtmlResult, Page, SourceJump, PageIndex, PdfResult, Position, ProjectFont, Pt, TextGround, TextStyle } from '../../../core/typst-engine/typst-engine';
 import type { SourceOffset, SourceRange } from '../../../core/typst-document/typst-document';
 import type { FileContent } from '../../../core/project/project';
 import type { FontFile } from './engine-assets';
@@ -29,6 +29,8 @@ export type EngineRequest =
   | { id: number; type: 'boxes'; path: string; ranges: SourceRange[] }
   /** How the text of `ranges` is set and what it stands on in the last compiled pages, and the project's fonts. */
   | { id: number; type: 'textStyles'; path: string; ranges: SourceRange[] }
+  /** The numbers of the headings written in `path` in the last compiled pages. */
+  | { id: number; type: 'headingNumbers'; path: string }
   /** A PDF of `main`, with `sources` replacing or adding text files for this export only. */
   | { id: number; type: 'pdf'; main: string; sources: Record<string, string> };
 
@@ -50,6 +52,7 @@ export type EngineResponse =
   | { id: number; type: 'cursor'; positions: Position[] }
   | { id: number; type: 'boxes'; boxes: PageRect[] }
   | { id: number; type: 'textStyles'; styles: (TextStyle | null)[]; grounds: (TextGround | null)[]; projectFonts: ProjectFont[] }
+  | { id: number; type: 'headingNumbers'; numbers: HeadingNumber[] }
   | { id: number; type: 'pdf'; result: PdfResult }
   /** The request failed; `crashed`: the engine crashed (`TypstEngineCrash`), and this worker answers no request any more. */
   | { id: number; type: 'error'; message: string; crashed: boolean };

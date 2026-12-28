@@ -88,6 +88,7 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => {
         return { set: (boxes: unknown[]) => this.#overlays.set(className, boxes), dispose: () => this.#overlays.delete(className) };
       }
       textStyles = async () => null;
+      headingNumbers = async () => null;
       async boxesFor(path: string, ranges: { from: number; to: number }[]) {
         this.lookedUp.push([path, ranges]);
         return ranges.map(({ from, to }) => ({ page: 0, x: from, y: 0, w: to - from, h: 1 }));

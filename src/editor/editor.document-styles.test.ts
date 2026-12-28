@@ -29,6 +29,7 @@ vi.mock('../hosts/preview/preview', async (importOriginal) => ({
     boxesFor = async () => [];
     // as the engine sets the text last compiled
     textStyles = async (path: string, ranges: SourceRange[], text: string) => preview.textStyles(path, ranges, text);
+    headingNumbers = async () => null;
     onDidChangeDiagnostics = () => ({ dispose() {} });
     zoom = 'fit';
     setZoom() {}

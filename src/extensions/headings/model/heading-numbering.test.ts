@@ -1,30 +1,6 @@
 // Tests for heading-numbering.ts.
 import { describe, expect, it } from 'vitest';
-import { calculateNumberingToggle, HeadingCounter, numbersHeadings, withoutHeadingNumbering } from './heading-numbering';
-
-describe('HeadingCounter', () => {
-  it('counts nothing before a rule numbers headings, then counts by level', () => {
-    const counter = new HeadingCounter();
-    expect(counter.count(1)).toBeNull();
-    counter.readRules('#set page(width: 10cm)\n#set heading(numbering: "1.1")');
-    expect([counter.count(1), counter.count(2), counter.count(3), counter.count(1), counter.count(3)]).toEqual(['1', '1.1', '1.1.1', '2', '2.0.1']);
-  });
-
-  it('keeps counting, but shows nothing, for numberings it cannot format', () => {
-    const counter = new HeadingCounter();
-    counter.readRules('#set heading(numbering: (..n) => none)');
-    expect(counter.count(1)).toBeNull();
-    counter.readRules('#set heading(numbering: "1.")');
-    expect(counter.count(1)).toBe('2.');
-  });
-
-  it('keeps the numbering through code without heading rules', () => {
-    const counter = new HeadingCounter();
-    counter.readRules('#set heading(numbering: "I.")');
-    counter.readRules('#let x = 1');
-    expect(counter.count(1)).toBe('I.');
-  });
-});
+import { calculateNumberingToggle, numbersHeadings, withoutHeadingNumbering } from './heading-numbering';
 
 describe('numbersHeadings', () => {
   it('reads the last numbering rule of the code', () => {
